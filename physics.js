@@ -10,6 +10,16 @@
     steel: { name: 'Baja',  cost: 3.5, strength: 36000, k: 20000, color: '#7d8da1', road: false },
   };
 
+  // Jenis kendaraan: weight = beban relatif, speed = px/detik.
+  const VEHICLES = {
+    motor: { name: 'Motor', weight: 0.3, speed: 95 },
+    car:   { name: 'Mobil', weight: 0.7, speed: 80 },
+    truck: { name: 'Truk',  weight: 1.3, speed: 70 },
+  };
+
+  // Tiang/menara buatan pemain: berdiri dari dasar sungai, puncaknya 3 titik tumpu.
+  const TOWER = { base: 10, perUnit: 2.0, bottom: 600, half: 40 };
+
   const T = { G: 900, SUB: 6, ITER: 8, DAMP: 0.992, LOAD: 5200, SCALE: 1 };
 
   function World(level) {
@@ -19,15 +29,18 @@
     this.time = 0;
     this.state = 'build'; // build | test | win | fail
     this.reason = '';
-    this.vehicle = null;
+    this.vehicles = [];
+    this.towers = [];
+    this.leftY = level.leftY !== undefined ? level.leftY : level.cliffY;
+    this.rightY = level.rightY !== undefined ? level.rightY : level.cliffY;
     this.snapshot = null;
     this.maxStress = 0;
     this.firstBreak = null;
     this.calcValid = false;
 
     // Titik tumpu di tebing kiri & kanan, plus tumpuan tambahan dari level.
-    this.addNode(level.leftX, level.cliffY, true);
-    this.addNode(level.rightX, level.cliffY, true);
+    this.addNode(level.leftX, this.leftY, true);
+    this.addNode(level.rightX, this.rightY, true);
     (level.anchors || []).forEach(function (a) { this.addNode(a.x, a.y, true); }, this);
   }
 
@@ -72,7 +85,55 @@
   P.cost = function () {
     let c = 0;
     for (const m of this.beams) c += this.restCost(m);
+    for (const t of this.towers) c += this.towerCost(t.topY);
     return Math.round(c * 10) / 10;
+  };
+
+  P.towerCost = function (topY) {
+    return Math.round((TOWER.base + (TOWER.bottom - topY) / 20 * TOWER.perUnit) * 10) / 10;
+  };
+
+  P.addTower = function (x, topY) {
+    const ids = [-TOWER.half, 0, TOWER.half].map(function (o) { return this.addNode(x + o, topY, true); }, this);
+    this.towers.push({ x: x, topY: topY, nodes: ids });
+    this.calcValid = false;
+    return this.towers.length - 1;
+  };
+
+  P.towerInUse = function (t) {
+    return this.beams.some(function (m) { return t.nodes.indexOf(m.a) >= 0 || t.nodes.indexOf(m.b) >= 0; });
+  };
+
+  // Hapus tiang hanya jika tidak ada batang yang menempel.
+  P.removeTower = function (ti) {
+    const t = this.towers[ti];
+    if (!t || this.towerInUse(t)) return false;
+    this.calcValid = false;
+    t.nodes.slice().sort(function (a, b) { return b - a; }).forEach(function (i) { this._dropNode(i); }, this);
+    this.towers.splice(ti, 1);
+    return true;
+  };
+
+  // Buang simpul (harus tanpa batang) dan geser indeks yang lebih besar.
+  P._dropNode = function (i) {
+    this.nodes.splice(i, 1);
+    this.beams.forEach(function (m) { if (m.a > i) m.a--; if (m.b > i) m.b--; });
+    this.towers.forEach(function (t) { t.nodes = t.nodes.map(function (n) { return n > i ? n - 1 : n; }); });
+  };
+
+  // Perahu penghalang: area persegi dari y atas sampai dasar.
+  P.pointInBoat = function (x, y) {
+    const b = this.level.boat;
+    return !!b && x >= b.x1 && x <= b.x2 && y >= b.y;
+  };
+  P.segHitsBoat = function (ax, ay, bx, by) {
+    if (!this.level.boat) return false;
+    const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / 4));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      if (this.pointInBoat(ax + (bx - ax) * t, ay + (by - ay) * t)) return true;
+    }
+    return false;
   };
 
   // Hapus simpul bebas (bukan tumpuan) beserta batang yang menempel.
@@ -80,11 +141,7 @@
     if (this.nodes[i].fixed) return;
     this.calcValid = false;
     this.beams = this.beams.filter(function (m) { return m.a !== i && m.b !== i; });
-    this.nodes.splice(i, 1);
-    this.beams.forEach(function (m) {
-      if (m.a > i) m.a--;
-      if (m.b > i) m.b--;
-    });
+    this._dropNode(i);
   };
 
   P.removeBeam = function (i) {
@@ -117,7 +174,7 @@
     const saved = this.nodes.map(function (n) { return { x: n.x, y: n.y }; });
     this.nodes.forEach(function (n) { n.px = n.x; n.py = n.y; });
     this.beams.forEach(function (m) { m.broken = false; m.stress = 0; m.force = 0; });
-    this.vehicle = null; this.time = 0; this.state = 'calc';
+    this.vehicles = []; this.time = 0; this.state = 'calc';
     for (let i = 0; i < 180; i++) this.step(1 / 60);
     this.beams.forEach(function (m) {
       m.calc = { ratio: m.stress, force: m.force || 0 };
@@ -135,9 +192,12 @@
     };
     this.nodes.forEach(function (n) { n.px = n.x; n.py = n.y; });
     this.beams.forEach(function (m) { m.broken = false; m.stress = 0; });
-    const v = this.level.vehicle;
-    this.vehicle = { x: 10, y: this.level.cliffY, vy: 0, falling: false, stalled: 0,
-                     weight: v.weight, speed: v.speed };
+    const tr = this.level.traffic, vt = VEHICLES[tr.type];
+    this.vehicles = [];
+    for (let i = 0; i < tr.count; i++) {
+      this.vehicles.push({ type: tr.type, idx: i, x: 10 - i * tr.gap, y: this.leftY, vy: 0, falling: false,
+                           stalled: 0, passed: false, weight: vt.weight, speed: vt.speed });
+    }
     this.time = 0;
     this.maxStress = 0;
     this.state = 'test';
@@ -153,7 +213,7 @@
       }, this);
     }
     this.beams.forEach(function (m) { m.broken = false; m.stress = 0; });
-    this.vehicle = null;
+    this.vehicles = [];
     this.state = 'build';
     this.reason = '';
     this.firstBreak = null;
@@ -180,40 +240,43 @@
   P.step = function (dt) {
     if (this.state !== 'test' && this.state !== 'calc') return;
     const G = T.G, SUB = T.SUB, ITER = T.ITER, DAMP = T.DAMP, LOAD = T.LOAD;
-    const lv = this.level, veh = this.vehicle, h = dt / SUB;
+    const lv = this.level, h = dt / SUB;
 
     // ---- kendaraan: gerak & beban pada simpul ----
     const load = new Float32Array(this.nodes.length);
-    if (!veh) {
-      // analisis statis: tanpa kendaraan
-    } else if (!veh.falling) {
-      const prevY = veh.y;
-      veh.x += veh.speed * dt;
-      if (veh.x < lv.leftX) {
-        veh.y = lv.cliffY;
-      } else if (veh.x >= lv.rightX) {
-        veh.y = lv.cliffY;
-        if (veh.x >= lv.rightX + 40) { this.state = 'win'; return; }
-      } else {
-        const r = this.roadAt(veh.x);
-        if (!r) {
-          veh.falling = true; veh.vy = 0;
-        } else if (Math.abs(r.slope) > 0.75) {
-          veh.x -= veh.speed * dt; // terlalu curam: tertahan
-          veh.stalled += dt;
-          if (veh.stalled > 1.2) { this.state = 'fail'; this.reason = 'Tanjakan terlalu curam untuk kendaraan.'; return; }
+    if (this.state === 'test') {
+      for (const veh of this.vehicles) {
+        if (veh.passed) continue;
+        if (!veh.falling) {
+          const prevX = veh.x;
+          veh.x += veh.speed * dt;
+          if (veh.x < lv.leftX) {
+            veh.y = this.leftY;
+          } else if (veh.x >= lv.rightX) {
+            veh.y = this.rightY;
+            if (veh.x >= lv.rightX + 40) veh.passed = true;
+          } else {
+            const r = this.roadAt(veh.x);
+            if (!r) {
+              veh.falling = true; veh.vy = 0;
+            } else if (Math.abs(r.slope) > 0.75) {
+              veh.x = prevX; // terlalu curam: tertahan
+              veh.stalled += dt;
+              if (veh.stalled > 1.2) { this.state = 'fail'; this.reason = 'Tanjakan terlalu curam untuk kendaraan.'; return; }
+            } else {
+              veh.y = r.y;
+              const li = this.nodes.indexOf(r.L), ri = this.nodes.indexOf(r.R);
+              load[li] += veh.weight * (1 - r.t);
+              load[ri] += veh.weight * r.t;
+            }
+          }
         } else {
-          veh.y = r.y;
-          const li = this.nodes.indexOf(r.L), ri = this.nodes.indexOf(r.R);
-          load[li] += veh.weight * (1 - r.t);
-          load[ri] += veh.weight * r.t;
+          veh.vy += T.G * dt;
+          veh.y += veh.vy * dt;
+          if (veh.y > lv.waterY) { this.state = 'fail'; this.reason = 'Kendaraan jatuh ke sungai.'; return; }
         }
       }
-      void prevY;
-    } else {
-      veh.vy += T.G * dt;
-      veh.y += veh.vy * dt;
-      if (veh.y > lv.waterY) { this.state = 'fail'; this.reason = 'Kendaraan jatuh ke sungai.'; return; }
+      if (this.vehicles.every(function (v) { return v.passed; })) { this.state = 'win'; return; }
     }
 
     // ---- fisika simpul ----
@@ -262,7 +325,7 @@
     }
   };
 
-  const api = { World: World, MATERIALS: MATERIALS, tune: T };
+  const api = { World: World, MATERIALS: MATERIALS, VEHICLES: VEHICLES, TOWER: TOWER, tune: T };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BridgePhysics = api;
 })(typeof window !== 'undefined' ? window : globalThis);
