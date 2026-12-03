@@ -13,6 +13,9 @@
   h1 { margin:0; font-size:20px; letter-spacing:.3px; }
   h1 span { color:var(--acc); }
   #status { color:var(--mute); font-size:14px; text-align:right; }
+  #status b { color:var(--acc); }
+  #btnReset { font-size:12px; padding:2px 8px; margin-left:8px; }
+  #btnReset[hidden] { display:none; }
   #wrap { position:relative; width:100%; max-width:1000px; padding:0 16px; }
   canvas { width:100%; height:auto; display:block; border-radius:10px; background:#9fd3f0; touch-action:none; }
   #bar { width:100%; max-width:1000px; padding:10px 16px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
@@ -43,7 +46,7 @@
 <body>
 <header>
   <h1>Nusa <span>Bridge</span> Co.</h1>
-  <div id="status"></div>
+  <div><span id="status"></span><button id="btnReset" class="bad" hidden>Ulang dari awal</button></div>
 </header>
 
 <div id="wrap">

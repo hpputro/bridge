@@ -3,10 +3,10 @@
   'use strict';
 
   const World = BridgePhysics.World, MATERIALS = BridgePhysics.MATERIALS;
-  const CITIES = BridgeLevels.CITIES, LEVELS = BridgeLevels.LEVELS;
+  const CITIES = BridgeLevels.CITIES, LEVELS = BridgeLevels.LEVELS, START_CASH = BridgeLevels.START_CASH;
 
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height, GRID = 20, SAVE_KEY = 'nusa-bridge-progress-v1';
+  const W = cv.width, H = cv.height, GRID = 20, SAVE_KEY = 'nusa-bridge-save-v2';
   const $ = function (id) { return document.getElementById(id); };
   const bar = $('bar'), help = $('help'), overlay = $('overlay'), card = $('card');
 
@@ -17,47 +17,48 @@
   let hover = { x: 0, y: 0 };
   let toast = null;            // {text, until}
   let history = [];            // untuk "Urungkan": daftar aksi
-  let progress = loadProgress(); // {levelId: bintang}
+  let save = loadSave();       // {cash, done: {levelId: true}}
   let clock = 0;
 
   // ---------- penyimpanan ----------
-  function loadProgress() {
-    try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; }
+  function loadSave() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (s && typeof s.cash === 'number' && s.done) return s;
+    } catch (e) { /* abaikan */ }
+    return { cash: START_CASH, done: {} };
   }
-  function saveProgress() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch (e) { /* abaikan */ }
+  function persist() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* abaikan */ }
   }
 
   // ---------- utilitas ----------
   function cityById(id) { return CITIES.find(function (c) { return c.id === id; }); }
-  function isDone(l) { return !!progress[l.id]; }
-  function isOpen(l) { return l.id === 1 || !!progress[l.id - 1]; }
+  function isDone(l) { return !!save.done[l.id]; }
   function allDone() { return LEVELS.every(isDone); }
+  function rp(n) { return 'Rp ' + Math.round(n) + ' jt'; }
   function connected(id) {
-    // kota terhubung ke Desa Asri lewat jembatan yang sudah selesai
+    // kota terhubung ke jaringan Desa Asri lewat jembatan yang sudah selesai
     const seen = { desa: true };
     let changed = true;
     while (changed) {
       changed = false;
       LEVELS.forEach(function (l) {
-        if (isDone(l) && seen[l.from] && !seen[l.to]) { seen[l.to] = true; changed = true; }
+        if (!isDone(l)) return;
+        if (seen[l.from] && !seen[l.to]) { seen[l.to] = true; changed = true; }
+        if (seen[l.to] && !seen[l.from]) { seen[l.from] = true; changed = true; }
       });
     }
     return !!seen[id];
   }
   function snap(v) { return Math.round(v / GRID) * GRID; }
   function showToast(t) { toast = { text: t, until: clock + 2.2 }; }
-  function stars(cost, budget) {
-    const r = cost / budget;
-    return r <= 0.55 ? 3 : r <= 0.8 ? 2 : 1;
-  }
-  function starText(n) { return '★'.repeat(n) + '☆'.repeat(3 - n); }
 
   function updateStatus() {
     const done = LEVELS.filter(isDone).length;
-    $('status').textContent = screen === 'map'
-      ? 'Jembatan selesai: ' + done + '/' + LEVELS.length
-      : 'Level ' + level.id + ' — ' + level.title;
+    $('status').innerHTML = 'Jembatan selesai: ' + done + '/' + LEVELS.length +
+                            ' &nbsp;·&nbsp; Kas: <b>' + rp(save.cash) + '</b>';
+    $('btnReset').hidden = screen !== 'map';
   }
 
   // ---------- overlay ----------
@@ -83,18 +84,20 @@
     bar.hidden = true; help.hidden = true; overlay.hidden = true;
     updateStatus();
     if (allDone()) {
-      showCard('<h2>Seluruh kota terhubung!</h2><p>Dari desa sampai pulau seberang, semua kini terhubung berkat jembatan perusahaanmu.</p>' +
-               '<div class="stars">' + starText(Math.round(LEVELS.reduce(function (s, l) { return s + progress[l.id]; }, 0) / LEVELS.length)) + '</div>',
-               [{ label: 'Lihat peta', cls: 'go', fn: function () {} },
-                { label: 'Main ulang dari awal', cls: 'bad', fn: function () { progress = {}; saveProgress(); goMap(); } }]);
+      showCard('<h2>Seluruh kota terhubung!</h2><p>Dari kaki gunung sampai pulau seberang, semua kini terhubung berkat jembatan perusahaanmu.</p>' +
+               '<p>Kas akhir perusahaan: <b>' + rp(save.cash) + '</b></p>',
+               [{ label: 'Lihat peta', cls: 'go', fn: function () {} }]);
     }
   }
 
   function openLevel(l) {
-    showCard('<h2>' + l.title + '</h2><p>' + cityById(l.from).name + ' → ' + cityById(l.to).name + '</p><p>' + l.story + '</p>' +
-             '<p>Anggaran: <b>' + l.budget + '</b></p>',
-             [{ label: 'Mulai proyek', cls: 'go', fn: function () { enterLevel(l); } },
-              { label: 'Kembali', fn: function () {} }]);
+    if (isDone(l)) { showToast('Jembatan ini sudah selesai dibangun.'); return; }
+    const poor = save.cash < l.est;
+    showCard('<h2>' + l.title + '</h2><p>' + cityById(l.from).name + ' ↔ ' + cityById(l.to).name + '</p><p>' + l.story + '</p>' +
+             '<p>Hadiah: <b>' + rp(l.reward) + '</b> &nbsp;·&nbsp; Perkiraan biaya: <b>' + rp(l.est) + '</b><br>Kas kamu: <b>' + rp(save.cash) + '</b></p>' +
+             (poor ? '<p style="color:#ff9a8f">Kasmu kurang dari perkiraan biaya. Sebaiknya kerjakan proyek lain dulu untuk mengumpulkan modal.</p>' : ''),
+             [{ label: poor ? 'Tetap coba' : 'Mulai proyek', cls: poor ? '' : 'go', fn: function () { enterLevel(l); } },
+              { label: 'Kembali', cls: poor ? 'go' : '', fn: function () {} }]);
   }
 
   function enterLevel(l) {
@@ -121,8 +124,8 @@
     if (!world) return;
     const c = world.cost();
     const el = $('budget');
-    el.textContent = 'Biaya: ' + c.toFixed(1) + ' / ' + level.budget;
-    el.classList.toggle('over', c > level.budget);
+    el.textContent = 'Biaya ' + rp(Math.ceil(c)) + ' · Kas ' + rp(save.cash) + ' · Hadiah ' + rp(level.reward);
+    el.classList.toggle('over', c > save.cash);
     const testing = world.state === 'test';
     $('btnTest').textContent = world.state === 'build' ? '▶ Uji' : '↺ Kembali Membangun';
     $('btnCalc').hidden = world.state !== 'build';
@@ -239,7 +242,7 @@
     if (len > level.maxLen) { showToast('Batang terlalu panjang (maks ' + level.maxLen + ').'); return; }
     if (to >= 0 && world.findBeam(from, to) >= 0) { showToast('Batang itu sudah ada.'); return; }
     const price = Math.round(len / 20 * MATERIALS[tool].cost * 10) / 10;
-    if (world.cost() + price > level.budget) { showToast('Anggaran tidak cukup.'); return; }
+    if (world.cost() + price > save.cash) { showToast('Kas tidak cukup.'); return; }
     if (to < 0) to = world.addNode(tx, ty, false);
     world.addBeam(from, to, tool);
     history.push(1);
@@ -255,7 +258,6 @@
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       const near = Math.hypot(p.x - mx, p.y - my) < 26 || distSeg(p, a, b) < 12;
       if (near) {
-        if (!isOpen(l)) { showToast('Selesaikan jembatan sebelumnya dulu.'); return; }
         openLevel(l); return;
       }
     }
@@ -287,28 +289,30 @@
     // jembatan
     LEVELS.forEach(function (l) {
       const a = cityById(l.from), b = cityById(l.to);
-      const open = isOpen(l), done = isDone(l);
+      const done = isDone(l), afford = save.cash >= l.est;
       ctx.lineCap = 'round';
       if (done) {
-        ctx.strokeStyle = '#5b3d1f'; ctx.lineWidth = 10;
-        line(a, b);
-        ctx.strokeStyle = '#d9b27a'; ctx.lineWidth = 6;
-        line(a, b);
+        ctx.strokeStyle = '#5b3d1f'; ctx.lineWidth = 10; line(a, b);
+        ctx.strokeStyle = '#d9b27a'; ctx.lineWidth = 6; line(a, b);
       } else {
-        ctx.strokeStyle = open ? '#fff' : 'rgba(255,255,255,.45)';
+        ctx.strokeStyle = afford ? '#fff' : 'rgba(255,255,255,.5)';
         ctx.lineWidth = 4; ctx.setLineDash([10, 10]);
-        ctx.lineDashOffset = open ? -clock * 20 : 0;
+        ctx.lineDashOffset = afford ? -clock * 20 : 0;
         line(a, b); ctx.setLineDash([]);
       }
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      ctx.fillStyle = done ? '#5cc16f' : open ? '#f2b44b' : '#8aa0b0';
-      ctx.beginPath(); ctx.arc(mx, my, open && !done ? 18 + Math.sin(clock * 4) * 2 : 16, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#10202c'; ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(l.id), mx, my + 1);
+      const pw = 104, ph = done ? 26 : 44;
+      ctx.fillStyle = done ? '#5cc16f' : afford ? '#f2b44b' : '#a9b6c0';
+      roundRect(mx - pw / 2, my - ph / 2, pw, ph, 10); ctx.fill();
+      ctx.strokeStyle = '#10202c'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#10202c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       if (done) {
-        ctx.fillStyle = '#f2b44b'; ctx.font = '13px system-ui';
-        ctx.fillText(starText(progress[l.id]), mx, my + 30);
+        ctx.font = 'bold 13px system-ui'; ctx.fillText('✓ Selesai', mx, my + 1);
+      } else {
+        ctx.font = 'bold 13px system-ui'; ctx.fillText('Hadiah ' + l.reward, mx, my - 8);
+        ctx.font = '12px system-ui'; ctx.fillText('Biaya ~' + l.est, mx, my + 10);
       }
+      ctx.textBaseline = 'alphabetic';
     });
 
     // kota
@@ -318,14 +322,20 @@
       ctx.strokeStyle = '#10202c'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(c.x, c.y, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#10202c'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-      ctx.fillText(c.name, c.x, c.y - 22);
+      ctx.fillText(c.name, c.x, c.y + 34);
     });
 
-    ctx.fillStyle = 'rgba(10,20,30,.55)'; ctx.fillRect(12, 12, 336, 56);
+    ctx.fillStyle = 'rgba(10,20,30,.55)'; ctx.fillRect(12, 12, 400, 56);
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = 'bold 15px system-ui';
     ctx.fillText('Hubungkan semua kota!', 24, 34);
     ctx.font = '13px system-ui'; ctx.fillStyle = '#cfe0ec';
-    ctx.fillText('Klik jembatan bernomor yang menyala untuk mengerjakan kontrak.', 24, 54);
+    ctx.fillText('Pilih proyek sesuai kas. Hadiah masuk ke kas setelah selesai.', 24, 54);
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
   function line(a, b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
@@ -415,7 +425,7 @@
       if (ni >= 0) { tx = world.nodes[ni].x; ty = world.nodes[ni].y; } else { tx = snap(tx); ty = snap(ty); }
       const len = Math.hypot(tx - A.x, ty - A.y);
       const price = Math.round(len / 20 * MATERIALS[tool].cost * 10) / 10;
-      const bad = len > lv.maxLen || world.cost() + price > lv.budget || (ni < 0 && blocked(tx, ty));
+      const bad = len > lv.maxLen || world.cost() + price > save.cash || (ni < 0 && blocked(tx, ty));
       ctx.strokeStyle = bad ? '#e2574c' : 'rgba(30,40,50,.75)';
       ctx.lineWidth = 3; ctx.setLineDash([8, 6]); line(A, { x: tx, y: ty }); ctx.setLineDash([]);
       ctx.fillStyle = '#10202c'; ctx.font = '13px system-ui'; ctx.textAlign = 'left';
@@ -514,13 +524,16 @@
     if (world.state === 'win' || world.state === 'fail') refreshBar();
     if (world.state === 'win') {
       reported = true;
-      const cost = world.cost(), n = stars(cost, level.budget);
-      const better = n > (progress[level.id] || 0);
-      progress[level.id] = Math.max(n, progress[level.id] || 0); saveProgress();
-      showCard('<h2>Jembatan berhasil!</h2><div class="stars">' + starText(n) + '</div>' +
-               '<p>Biaya ' + cost.toFixed(1) + ' dari anggaran ' + level.budget + (better ? '' : ' (rekor bintangmu tetap ' + progress[level.id] + ')') + '.</p>',
-               [{ label: 'Ke peta', cls: 'go', fn: goMap },
-                { label: 'Perbaiki', fn: function () { world.reset(); refreshBar(); } }]);
+      const cost = Math.min(save.cash, Math.ceil(world.cost()));
+      const before = save.cash;
+      save.cash = save.cash - cost + level.reward;
+      save.done[level.id] = true; persist(); updateStatus();
+      const profit = level.reward - cost;
+      showCard('<h2>Jembatan berhasil!</h2>' +
+               '<p>Biaya: <b>−' + rp(cost) + '</b><br>Hadiah: <b>+' + rp(level.reward) + '</b><br>' +
+               (profit >= 0 ? 'Laba: <b style="color:#7fe08f">+' : 'Rugi: <b style="color:#ff9a8f">') + rp(Math.abs(profit)) + '</b></p>' +
+               '<p>Kas: ' + rp(before) + ' → <b>' + rp(save.cash) + '</b></p>',
+               [{ label: 'Ke peta', cls: 'go', fn: goMap }]);
     } else if (world.state === 'fail') {
       reported = true;
       const fb = world.firstBreak;
@@ -554,5 +567,10 @@
   requestAnimationFrame(frame);
 
   // untuk debugging / pengujian otomatis
-  window.__game = { get world() { return world; }, enterLevel: enterLevel, LEVELS: LEVELS, goMap: goMap, getProgress: function () { return progress; } };
+  $('btnReset').onclick = function () {
+    if (!confirm('Mulai ulang dari awal? Kas dan semua jembatan akan direset.')) return;
+    save = { cash: START_CASH, done: {} }; persist(); goMap();
+  };
+
+  window.__game = { get world() { return world; }, enterLevel: enterLevel, LEVELS: LEVELS, goMap: goMap, getSave: function () { return save; } };
 })();
