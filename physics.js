@@ -7,7 +7,7 @@
   const MATERIALS = {
     road:  { name: 'Jalan', cost: 2.0, strength: 12000, k: 9000,  color: '#c9a66b', road: true },
     wood:  { name: 'Kayu',  cost: 1.0, strength: 9000,  k: 7000,  color: '#a0703c', road: false },
-    steel: { name: 'Baja',  cost: 3.5, strength: 36000, k: 20000, color: '#7d8da1', road: false },
+    steel: { name: 'Baja',  cost: 4.0, strength: 36000, k: 20000, color: '#7d8da1', road: false },
   };
 
   // Jenis kendaraan: weight = beban relatif, speed = px/detik.
