@@ -102,9 +102,9 @@
     },
     {
       id: 10, from: 'ungaran', to: 'semarang', title: 'Sungai Padat', reward: 210,
-      story: 'Sungai kecil, tapi rombongan truk melintas bersamaan.',
+      story: 'Sungai kecil, tapi rombongan motor melintas bersamaan.',
       leftX: 340, rightX: 660, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
-      traffic: { type: 'truck', count: 3, gap: 120 },
+      traffic: { type: 'motor', count: 3, gap: 70 },
     },
     {
       id: 11, from: 'solo', to: 'madiun', title: 'Sungai Sedang II', reward: 225,

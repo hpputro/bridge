@@ -12,7 +12,7 @@ Buka `index.html` di browser. Tidak perlu install apa pun.
    - **Kayu**: murah, lemah.
    - **Baja**: mahal, kuat.
    - **Tiang** (hanya di proyek tertentu): menara tumpuan di sungai, biaya sesuai tinggi.
-3. Tekan **Uji Jembatan**. Warna batang: hijau = aman, merah = hampir patah.
+3. Tekan **Uji** dan pilih kendaraan uji (modal awal: 1 motor; mobil, truk, dan "banyak" bisa dibeli). Uji hanya percobaan. Jika lolos, tekan **Kirimkan**: jembatan diuji diam-diam dengan pengguna sebenarnya. Berhasil = dapat hadiah; gagal = biaya tetap terpotong, proyek tetap terbuka.
 4. Setelah berhasil, biaya jembatan dipotong dari kas dan **hadiah** proyek ditambahkan. Proyek berat butuh kas besar, jadi kumpulkan modal dulu dari proyek yang lebih mudah. Hemat biaya berarti laba lebih besar.
 
 ## Struktur

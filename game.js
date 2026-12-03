@@ -25,10 +25,20 @@
   function loadSave() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      if (s && typeof s.cash === 'number' && s.done) return s;
+      if (s && typeof s.cash === 'number' && s.done) {
+        if (!s.fleet) s.fleet = newFleet();
+        return s;
+      }
     } catch (e) { /* abaikan */ }
-    return { cash: START_CASH, done: {} };
+    return { cash: START_CASH, done: {}, fleet: newFleet() };
   }
+  // Armada uji: tingkat 0 = belum punya, 1 = satu kendaraan, 2 = banyak kendaraan.
+  function newFleet() { return { motor: 1, car: 0, truck: 0 }; }
+  const FLEET = {
+    motor: { name: 'Motor', price: 10, multi: { count: 3, gap: 70 } },
+    car:   { name: 'Mobil', price: 30, multi: { count: 3, gap: 90 } },
+    truck: { name: 'Truk',  price: 60, multi: { count: 3, gap: 120 } },
+  };
   function persist() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* abaikan */ }
   }
@@ -81,7 +91,7 @@
 
   // ---------- layar ----------
   function goMap() {
-    screen = 'map'; world = null; level = null; drag = null;
+    screen = 'map'; world = null; level = null; drag = null; fx = null;
     bar.hidden = true; help.hidden = true; overlay.hidden = true;
     updateStatus();
     if (allDone()) {
@@ -129,7 +139,7 @@
     el.textContent = 'Biaya ' + rp(Math.ceil(c)) + ' (kas ' + rp(save.cash) + ')';
     el.classList.toggle('over', c > save.cash);
     const testing = world.state === 'test';
-    $('btnTest').textContent = world.state === 'build' ? '▶ Uji' : '↺ Kembali Membangun';
+    $('btnTest').textContent = world.state === 'build' ? '▶ Uji' : '↺ Perbaiki';
     $('btnCalc').hidden = world.state !== 'build';
     $('btnTest').className = world.state === 'build' ? 'go' : '';
     $('btnUndo').disabled = world.state !== 'build' || !history.length;
@@ -142,12 +152,92 @@
       if (!world.beams.some(function (m) { return MATERIALS[m.mat].road; })) { showToast('Pasang minimal satu batang Jalan.'); return; }
       const fl = world.floatingNodes();
       if (fl.length) showToast('Cincin oranye = simpul jalan tanpa penopang. Sambungkan ke rangka.');
-      world.start();
+      chooseTest();
     } else {
-      world.reset(); overlay.hidden = true;
+      world.reset(); overlay.hidden = true; fx = null;
     }
     refreshBar();
   };
+
+  // ---------- pengujian & pengiriman ----------
+  function chooseTest() {
+    const f = save.fleet;
+    let html = '<h2>Uji dengan apa?</h2><p>Pengujian hanya percobaan. Pengguna sebenarnya baru dicoba saat jembatan dikirimkan.</p>' +
+               '<p>Kas: <b>' + rp(save.cash) + '</b></p>';
+    const btns = [];
+    Object.keys(FLEET).forEach(function (k) {
+      const d = FLEET[k], tier = f[k];
+      if (tier >= 1) btns.push({ label: '1 ' + d.name, cls: 'go', fn: function () { runTest(k, 1); } });
+      if (tier >= 2) btns.push({ label: 'Banyak ' + d.name, cls: 'go', fn: function () { runTest(k, 2); } });
+      if (tier < 2) btns.push({ label: 'Beli ' + d.name + ' (' + rp(d.price) + ')', fn: function () {
+        if (save.cash < d.price) { showToast('Kas tidak cukup.'); chooseTest(); return; }
+        save.cash -= d.price; f[k] = tier + 1; persist(); updateStatus(); refreshBar(); chooseTest();
+      } });
+    });
+    btns.push({ label: 'Batal', fn: function () {} });
+    showCard(html, btns, true);
+  }
+  function runTest(k, tier) {
+    const d = FLEET[k];
+    reported = false;
+    world.start(tier === 1 ? { type: k, count: 1, gap: 100 } : { type: k, count: d.multi.count, gap: d.multi.gap });
+    refreshBar();
+  }
+
+  function submitBridge() {
+    world.reset(); world.start(level.traffic);
+    for (let i = 0; i < 6000 && world.state === 'test'; i++) world.step(1 / 60);
+    reported = true; refreshBar();
+    const cost = Math.min(save.cash, Math.ceil(world.cost()));
+    const before = save.cash;
+    if (world.state === 'win') {
+      save.cash = before - cost + level.reward;
+      save.done[level.id] = true; persist(); updateStatus();
+      startFx('win');
+      showCard('<h2>Selamat: Jembatan Berhasil</h2>' +
+               '<p>Biaya: <b>−' + rp(cost) + '</b><br>Hadiah: <b>+' + rp(level.reward) + '</b></p>' +
+               '<p>Kas: ' + rp(before) + ' → <b>' + rp(save.cash) + '</b></p>',
+               [{ label: 'Ke Peta', cls: 'go', fn: goMap }], true);
+    } else {
+      save.cash = before - cost; persist(); updateStatus();
+      startFx('fail');
+      showCard('<h2>Jembatan Gagal</h2><p>Dengan pengguna sebenarnya, ' + (world.reason ? world.reason.charAt(0).toLowerCase() + world.reason.slice(1) : 'jembatan runtuh') + '</p>' +
+               '<p>Biaya: <b>−' + rp(cost) + '</b></p><p>Kas: ' + rp(before) + ' → <b>' + rp(save.cash) + '</b></p><p>Proyek masih terbuka.</p>',
+               [{ label: 'Perbaiki', cls: 'go', fn: function () { world.reset(); fx = null; refreshBar(); } },
+                { label: 'Ke Peta', fn: goMap }], true);
+    }
+  }
+
+  // ---------- efek ----------
+  let fx = null;               // {type, t0, parts}
+  function startFx(type) {
+    const parts = [];
+    if (type === 'win') {
+      const cols = ['#f2b44b', '#5cc16f', '#e2574c', '#4aa3df', '#c07be0', '#fff'];
+      for (let i = 0; i < 160; i++) parts.push({ x: Math.random() * W, y: -Math.random() * 300, vx: (Math.random() - .5) * 120, vy: 120 + Math.random() * 200,
+                                                 r: 3 + Math.random() * 4, rot: Math.random() * 6, vr: (Math.random() - .5) * 10, c: cols[i % cols.length] });
+    }
+    fx = { type: type, t0: clock, parts: parts };
+  }
+  function fxShake() {
+    if (!fx || fx.type !== 'fail') return 0;
+    const t = clock - fx.t0; return t < 0.7 ? (1 - t / 0.7) * 10 : 0;
+  }
+  function drawFx(dt) {
+    if (!fx) return;
+    const t = clock - fx.t0;
+    if (fx.type === 'fail') {
+      if (t < 1.2) { ctx.fillStyle = 'rgba(226,87,76,' + (0.45 * (1 - t / 1.2)).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+    } else {
+      fx.parts.forEach(function (p) {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        if (p.y > H + 20) { if (t < 3) { p.y = -10; } else return; }
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c;
+        ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore();
+      });
+    }
+  }
+
   $('btnCalc').onclick = function () {
     if (!world || world.state !== 'build') return;
     if (!world.beams.length) { showToast('Pasang batang dulu.'); return; }
@@ -624,27 +714,19 @@
 
   function checkResult() {
     if (!world || reported) return;
-    if (world.state === 'win' || world.state === 'fail') refreshBar();
+    if (world.state !== 'win' && world.state !== 'fail') return;
+    reported = true; refreshBar();
     if (world.state === 'win') {
-      reported = true;
-      const cost = Math.min(save.cash, Math.ceil(world.cost()));
-      const before = save.cash;
-      save.cash = save.cash - cost + level.reward;
-      save.done[level.id] = true; persist(); updateStatus();
-      const profit = level.reward - cost;
-      showCard('<h2>Jembatan berhasil!</h2>' +
-               '<p>Biaya: <b>−' + rp(cost) + '</b><br>Hadiah: <b>+' + rp(level.reward) + '</b><br>' +
-               (profit >= 0 ? 'Laba: <b style="color:#7fe08f">+' : 'Rugi: <b style="color:#ff9a8f">') + rp(Math.abs(profit)) + '</b></p>' +
-               '<p>Kas: ' + rp(before) + ' → <b>' + rp(save.cash) + '</b></p>',
-               [{ label: 'Ke peta', cls: 'go', fn: goMap }]);
-    } else if (world.state === 'fail') {
-      reported = true;
+      showCard('<h2>Jembatan Berhasil Diuji</h2><p>Uji coba berhasil. Pengguna sebenarnya baru dicoba saat jembatan dikirimkan.</p>',
+               [{ label: 'Perbaiki', fn: function () { world.reset(); refreshBar(); } },
+                { label: 'Kirimkan', cls: 'go', fn: submitBridge }], true);
+    } else {
       const fb = world.firstBreak;
       const hint = fb
         ? 'Batang ' + MATERIALS[fb.mat].name + ' bertanda silang merah patah lebih dulu: gayanya melebihi kekuatannya. Ganti dengan Baja atau tambahkan batang agar bebannya terbagi.'
         : 'Tambahkan rangka segitiga atau gunakan bahan lebih kuat.';
-      showCard('<h2>Jembatan gagal</h2><p>' + (world.reason || 'Jembatan runtuh.') + '</p><p>' + hint + '</p>',
-               [{ label: 'Kembali membangun', cls: 'go', fn: function () { world.reset(); refreshBar(); } }], true);
+      showCard('<h2>Jembatan gagal diuji</h2><p>' + (world.reason || 'Jembatan runtuh.') + '</p><p>' + hint + '</p>',
+               [{ label: 'Perbaiki', cls: 'go', fn: function () { world.reset(); refreshBar(); } }], true);
     }
   }
 
@@ -658,7 +740,12 @@
       } else { acc = 0; }
       if (world.state === 'build') reported = false;
       checkResult();
+      const sh = fxShake();
+      ctx.save();
+      if (sh) ctx.translate((Math.random() - .5) * sh, (Math.random() - .5) * sh);
       drawLevel();
+      ctx.restore();
+      drawFx(dt);
     } else {
       drawMap();
     }
@@ -672,7 +759,7 @@
   // untuk debugging / pengujian otomatis
   $('btnReset').onclick = function () {
     if (!confirm('Mulai ulang dari awal? Kas dan semua jembatan akan direset.')) return;
-    save = { cash: START_CASH, done: {} }; persist(); goMap();
+    save = { cash: START_CASH, done: {}, fleet: newFleet() }; persist(); goMap();
   };
 
   window.__game = { get world() { return world; }, enterLevel: enterLevel, LEVELS: LEVELS, goMap: goMap, getSave: function () { return save; } };

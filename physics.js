@@ -183,14 +183,14 @@
     this.calcValid = true;
   };
 
-  P.start = function () {
+  P.start = function (traffic) {
     this.snapshot = {
       nodes: this.nodes.map(function (n) { return { x: n.x, y: n.y }; }),
       beams: this.beams.map(function (m) { return m.broken; }),
     };
     this.nodes.forEach(function (n) { n.px = n.x; n.py = n.y; });
     this.beams.forEach(function (m) { m.broken = false; m.stress = 0; });
-    const tr = this.level.traffic, vt = VEHICLES[tr.type];
+    const tr = traffic || this.level.traffic, vt = VEHICLES[tr.type];
     this.vehicles = [];
     for (let i = 0; i < tr.count; i++) {
       this.vehicles.push({ type: tr.type, idx: i, x: 10 - i * tr.gap, y: this.leftY, vy: 0, falling: false,
