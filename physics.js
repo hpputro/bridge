@@ -18,7 +18,7 @@
   };
 
   // Tiang/menara buatan pemain: berdiri dari dasar sungai, puncaknya 3 titik tumpu.
-  const TOWER = { base: 10, perUnit: 2.0, bottom: 600, half: 40 };
+  const TOWER = { price: 100, bottom: 600, half: 40 };
 
   const T = { G: 900, SUB: 6, ITER: 8, DAMP: 0.992, LOAD: 5200, SCALE: 1 };
 
@@ -89,9 +89,7 @@
     return Math.round(c * 10) / 10;
   };
 
-  P.towerCost = function (topY) {
-    return Math.round((TOWER.base + (TOWER.bottom - topY) / 20 * TOWER.perUnit) * 10) / 10;
-  };
+  P.towerCost = function () { return TOWER.price; };
 
   P.addTower = function (x, topY) {
     const ids = [-TOWER.half, 0, TOWER.half].map(function (o) { return this.addNode(x + o, topY, true); }, this);
