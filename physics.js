@@ -22,6 +22,7 @@
     this.vehicle = null;
     this.snapshot = null;
     this.maxStress = 0;
+    this.firstBreak = null;
 
     // Titik tumpu di tebing kiri & kanan, plus tumpuan tambahan dari level.
     this.addNode(level.leftX, level.cliffY, true);
@@ -95,6 +96,18 @@
     }, this);
   };
 
+  // Simpul bebas yang hanya dipegang batang Jalan (tanpa rangka): beban kendaraan
+  // di situ tidak punya jalur turun ke tumpuan.
+  P.floatingNodes = function () {
+    const out = [];
+    this.nodes.forEach(function (n, i) {
+      if (n.fixed) return;
+      const mine = this.beams.filter(function (m) { return m.a === i || m.b === i; });
+      if (mine.length && mine.every(function (m) { return MATERIALS[m.mat].road; })) out.push(i);
+    }, this);
+    return out;
+  };
+
   P.start = function () {
     this.snapshot = {
       nodes: this.nodes.map(function (n) { return { x: n.x, y: n.y }; }),
@@ -109,6 +122,7 @@
     this.maxStress = 0;
     this.state = 'test';
     this.reason = '';
+    this.firstBreak = null;
   };
 
   P.reset = function () {
@@ -122,6 +136,7 @@
     this.vehicle = null;
     this.state = 'build';
     this.reason = '';
+    this.firstBreak = null;
   };
 
   // Ruas jalan di bawah posisi x (yang paling atas), atau null.
@@ -180,6 +195,8 @@
     }
 
     // ---- fisika simpul ----
+    // gravitasi naik perlahan di awal uji agar tidak terjadi hentakan
+    const ramp = Math.min(1, this.time / 1.0), gEff = G * (ramp * ramp * (3 - 2 * ramp));
     const wind = lv.wind ? lv.wind * Math.sin(this.time * 1.7) : 0;
     for (let s = 0; s < SUB; s++) {
       this.time += h;
@@ -189,7 +206,7 @@
         const vx = (n.x - n.px) * DAMP, vy = (n.y - n.py) * DAMP;
         n.px = n.x; n.py = n.y;
         n.x += vx + wind * h * h;
-        n.y += vy + (G + load[i] * LOAD) * h * h;
+        n.y += vy + (gEff + load[i] * LOAD) * h * h;
       }
       for (const m of this.beams) m.lambda = 0;
       for (let it = 0; it < ITER; it++) {
@@ -218,7 +235,7 @@
       const s = force / MATERIALS[m.mat].strength;
       m.stress = m.stress * 0.5 + s * 0.5; // haluskan getaran
       if (m.stress > this.maxStress) this.maxStress = m.stress;
-      if (m.stress >= 1) m.broken = true;
+      if (m.stress >= 1) { m.broken = true; if (!this.firstBreak) this.firstBreak = m; }
     }
   };
 

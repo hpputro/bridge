@@ -61,7 +61,10 @@
   }
 
   // ---------- overlay ----------
-  function showCard(html, buttons) {
+  function showCard(html, buttons, light) {
+    overlay.style.background = light ? 'transparent' : '';
+    overlay.style.alignItems = light ? 'flex-start' : '';
+    overlay.style.paddingTop = light ? '56px' : '';
     card.innerHTML = html + '<div class="btns"></div>';
     const holder = card.querySelector('.btns');
     buttons.forEach(function (b) {
@@ -131,6 +134,8 @@
     if (!world) return;
     if (world.state === 'build') {
       if (!world.beams.some(function (m) { return MATERIALS[m.mat].road; })) { showToast('Pasang minimal satu batang Jalan.'); return; }
+      const fl = world.floatingNodes();
+      if (fl.length) showToast('Cincin oranye = simpul jalan tanpa penopang. Sambungkan ke rangka.');
       world.start();
     } else {
       world.reset(); overlay.hidden = true;
@@ -409,6 +414,24 @@
       ctx.fillText('+' + price.toFixed(1), tx + 10, ty - 10);
     }
 
+    // simpul jalan tanpa penopang
+    if (world.state === 'build') {
+      world.floatingNodes().forEach(function (i) {
+        const n = world.nodes[i];
+        ctx.strokeStyle = '#ff8a1f'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(n.x, n.y, 11 + Math.sin(clock * 5) * 1.5, 0, Math.PI * 2); ctx.stroke();
+      });
+    }
+
+    // batang yang patah pertama kali
+    if (world.firstBreak && world.state !== 'build') {
+      const m = world.firstBreak, A = world.nodes[m.a], B = world.nodes[m.b];
+      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, r = 12;
+      ctx.strokeStyle = '#e2574c'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(mx - r, my - r); ctx.lineTo(mx + r, my + r);
+      ctx.moveTo(mx + r, my - r); ctx.lineTo(mx - r, my + r); ctx.stroke();
+    }
+
     // kendaraan
     if (world.vehicle && world.state !== 'build') drawVehicle(world.vehicle);
 
@@ -459,8 +482,12 @@
                 { label: 'Perbaiki', fn: function () { world.reset(); refreshBar(); } }]);
     } else if (world.state === 'fail') {
       reported = true;
-      showCard('<h2>Jembatan gagal</h2><p>' + (world.reason || 'Jembatan runtuh.') + ' Tambahkan rangka segitiga atau gunakan bahan lebih kuat.</p>',
-               [{ label: 'Kembali membangun', cls: 'go', fn: function () { world.reset(); refreshBar(); } }]);
+      const fb = world.firstBreak;
+      const hint = fb
+        ? 'Batang ' + MATERIALS[fb.mat].name + ' bertanda silang merah patah lebih dulu: gayanya melebihi kekuatannya. Ganti dengan Baja atau tambahkan batang agar bebannya terbagi.'
+        : 'Tambahkan rangka segitiga atau gunakan bahan lebih kuat.';
+      showCard('<h2>Jembatan gagal</h2><p>' + (world.reason || 'Jembatan runtuh.') + '</p><p>' + hint + '</p>',
+               [{ label: 'Kembali membangun', cls: 'go', fn: function () { world.reset(); refreshBar(); } }], true);
     }
   }
 
