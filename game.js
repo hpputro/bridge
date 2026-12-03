@@ -35,9 +35,9 @@
   // Armada uji: tingkat 0 = belum punya, 1 = satu kendaraan, 2 = banyak kendaraan.
   function newFleet() { return { motor: 1, car: 0, truck: 0 }; }
   const FLEET = {
-    motor: { name: 'Motor', price: 10, multi: { count: 3, gap: 70 } },
-    car:   { name: 'Mobil', price: 30, multi: { count: 3, gap: 90 } },
-    truck: { name: 'Truk',  price: 60, multi: { count: 3, gap: 120 } },
+    motor: { name: 'Motor', prices: [10, 20], multi: { count: 3, gap: 70 } },
+    car:   { name: 'Mobil', prices: [30, 60], multi: { count: 3, gap: 90 } },
+    truck: { name: 'Truk',  prices: [60, 120], multi: { count: 3, gap: 120 } },
   };
   function persist() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* abaikan */ }
@@ -166,12 +166,12 @@
                '<p>Kas: <b>' + rp(save.cash) + '</b></p>';
     const btns = [];
     Object.keys(FLEET).forEach(function (k) {
-      const d = FLEET[k], tier = f[k];
+      const d = FLEET[k], tier = f[k], price = d.prices[tier];
       if (tier >= 1) btns.push({ label: '1 ' + d.name, cls: 'go', fn: function () { runTest(k, 1); } });
       if (tier >= 2) btns.push({ label: 'Banyak ' + d.name, cls: 'go', fn: function () { runTest(k, 2); } });
-      if (tier < 2) btns.push({ label: 'Beli ' + d.name + ' (' + rp(d.price) + ')', fn: function () {
-        if (save.cash < d.price) { showToast('Kas tidak cukup.'); chooseTest(); return; }
-        save.cash -= d.price; f[k] = tier + 1; persist(); updateStatus(); refreshBar(); chooseTest();
+      if (tier < 2) btns.push({ label: 'Beli ' + (tier ? 'Banyak ' : '') + d.name + ' (' + rp(price) + ')', fn: function () {
+        if (save.cash < price) { showToast('Kas tidak cukup.'); chooseTest(); return; }
+        save.cash -= price; f[k] = tier + 1; persist(); updateStatus(); refreshBar(); chooseTest();
       } });
     });
     btns.push({ label: 'Batal', fn: function () {} });

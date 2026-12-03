@@ -108,9 +108,9 @@
     },
     {
       id: 11, from: 'solo', to: 'madiun', title: 'Sungai Sedang II', reward: 225,
-      story: 'Sungai sedang menuju Madiun dengan banyak mobil sekaligus.',
+      story: 'Sungai sedang menuju Madiun. Pengguna: truk.',
       leftX: 280, rightX: 720, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
-      traffic: { type: 'car', count: 3, gap: 90 },
+      traffic: { type: 'truck', count: 1, gap: 100 },
     },
     {
       id: 12, from: 'madiun', to: 'surabaya', title: 'Sungai Lebar', reward: 240,
