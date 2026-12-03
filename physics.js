@@ -23,6 +23,7 @@
     this.snapshot = null;
     this.maxStress = 0;
     this.firstBreak = null;
+    this.calcValid = false;
 
     // Titik tumpu di tebing kiri & kanan, plus tumpuan tambahan dari level.
     this.addNode(level.leftX, level.cliffY, true);
@@ -62,6 +63,7 @@
   P.addBeam = function (a, b, mat) {
     if (a === b || this.findBeam(a, b) >= 0) return -1;
     const len = this.beamLen(a, b);
+    this.calcValid = false;
     this.beams.push({ a: a, b: b, mat: mat, rest: len, broken: false, stress: 0, lambda: 0,
                       alpha: 1 / MATERIALS[mat].k });
     return this.beams.length - 1;
@@ -76,6 +78,7 @@
   // Hapus simpul bebas (bukan tumpuan) beserta batang yang menempel.
   P.removeNode = function (i) {
     if (this.nodes[i].fixed) return;
+    this.calcValid = false;
     this.beams = this.beams.filter(function (m) { return m.a !== i && m.b !== i; });
     this.nodes.splice(i, 1);
     this.beams.forEach(function (m) {
@@ -86,6 +89,7 @@
 
   P.removeBeam = function (i) {
     const m = this.beams[i];
+    this.calcValid = false;
     this.beams.splice(i, 1);
     // buang simpul bebas yang tidak punya batang lagi
     [m.a, m.b].sort(function (x, y) { return y - x; }).forEach(function (n) {
@@ -106,6 +110,22 @@
       if (mine.length && mine.every(function (m) { return MATERIALS[m.mat].road; })) out.push(i);
     }, this);
     return out;
+  };
+
+  // Hitung tegangan statis (tanpa kendaraan) lalu kembalikan posisi simpul.
+  P.calc = function () {
+    const saved = this.nodes.map(function (n) { return { x: n.x, y: n.y }; });
+    this.nodes.forEach(function (n) { n.px = n.x; n.py = n.y; });
+    this.beams.forEach(function (m) { m.broken = false; m.stress = 0; m.force = 0; });
+    this.vehicle = null; this.time = 0; this.state = 'calc';
+    for (let i = 0; i < 180; i++) this.step(1 / 60);
+    this.beams.forEach(function (m) {
+      m.calc = { ratio: m.stress, force: m.force || 0 };
+      m.stress = 0;
+    });
+    this.nodes.forEach(function (n, i) { n.x = n.px = saved[i].x; n.y = n.py = saved[i].y; });
+    this.state = 'build'; this.time = 0;
+    this.calcValid = true;
   };
 
   P.start = function () {
@@ -158,13 +178,15 @@
   };
 
   P.step = function (dt) {
-    if (this.state !== 'test') return;
+    if (this.state !== 'test' && this.state !== 'calc') return;
     const G = T.G, SUB = T.SUB, ITER = T.ITER, DAMP = T.DAMP, LOAD = T.LOAD;
     const lv = this.level, veh = this.vehicle, h = dt / SUB;
 
     // ---- kendaraan: gerak & beban pada simpul ----
     const load = new Float32Array(this.nodes.length);
-    if (!veh.falling) {
+    if (!veh) {
+      // analisis statis: tanpa kendaraan
+    } else if (!veh.falling) {
       const prevY = veh.y;
       veh.x += veh.speed * dt;
       if (veh.x < lv.leftX) {
@@ -197,7 +219,7 @@
     // ---- fisika simpul ----
     // gravitasi naik perlahan di awal uji agar tidak terjadi hentakan
     const ramp = Math.min(1, this.time / 1.0), gEff = G * (ramp * ramp * (3 - 2 * ramp));
-    const wind = lv.wind ? lv.wind * Math.sin(this.time * 1.7) : 0;
+    const wind = lv.wind && this.state === 'test' ? lv.wind * Math.sin(this.time * 1.7) : 0;
     for (let s = 0; s < SUB; s++) {
       this.time += h;
       for (let i = 0; i < this.nodes.length; i++) {
@@ -234,8 +256,9 @@
       const force = Math.abs(m.lambda) / hh;
       const s = force / MATERIALS[m.mat].strength;
       m.stress = m.stress * 0.5 + s * 0.5; // haluskan getaran
+      m.force = m.stress * MATERIALS[m.mat].strength;
       if (m.stress > this.maxStress) this.maxStress = m.stress;
-      if (m.stress >= 1) { m.broken = true; if (!this.firstBreak) this.firstBreak = m; }
+      if (m.stress >= 1 && this.state === 'test') { m.broken = true; if (!this.firstBreak) this.firstBreak = m; }
     }
   };
 

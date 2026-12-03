@@ -124,7 +124,8 @@
     el.textContent = 'Biaya: ' + c.toFixed(1) + ' / ' + level.budget;
     el.classList.toggle('over', c > level.budget);
     const testing = world.state === 'test';
-    $('btnTest').textContent = world.state === 'build' ? '▶ Uji Jembatan' : '↺ Kembali Membangun';
+    $('btnTest').textContent = world.state === 'build' ? '▶ Uji' : '↺ Kembali Membangun';
+    $('btnCalc').hidden = world.state !== 'build';
     $('btnTest').className = world.state === 'build' ? 'go' : '';
     $('btnUndo').disabled = world.state !== 'build' || !history.length;
     void testing;
@@ -141,6 +142,12 @@
       world.reset(); overlay.hidden = true;
     }
     refreshBar();
+  };
+  $('btnCalc').onclick = function () {
+    if (!world || world.state !== 'build') return;
+    if (!world.beams.length) { showToast('Pasang batang dulu.'); return; }
+    world.calc();
+    showToast('Tegangan tanpa kendaraan. Arahkan kursor ke batang untuk melihat angkanya.');
   };
   $('btnMap').onclick = goMap;
   $('btnUndo').onclick = function () {
@@ -382,7 +389,8 @@
       }
       ctx.lineCap = 'round';
       ctx.lineWidth = m.mat === 'road' ? 8 : m.mat === 'wood' ? 5 : 4;
-      ctx.strokeStyle = world.state === 'build' ? mat.color : stressColor(m.stress);
+      const showCalc = world.state === 'build' && world.calcValid && m.calc;
+      ctx.strokeStyle = showCalc ? stressColor(m.calc.ratio) : world.state === 'build' ? mat.color : stressColor(m.stress);
       line(A, B);
       if (m.mat === 'road' && world.state === 'build') {
         ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.5; line(A, B);
@@ -434,6 +442,39 @@
 
     // kendaraan
     if (world.vehicle && world.state !== 'build') drawVehicle(world.vehicle);
+
+    // angka tegangan saat kursor di atas batang
+    if (world.state === 'build' && world.calcValid && !drag) {
+      const bi = beamAt(hover, 9);
+      if (bi >= 0 && world.beams[bi].calc) {
+        const m = world.beams[bi], A = world.nodes[m.a], B = world.nodes[m.b], c = m.calc;
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); line(A, B); ctx.setLineDash([]);
+        const pct = Math.round(c.ratio * 100);
+        const lines = [MATERIALS[m.mat].name,
+                       'Gaya ' + Math.round(c.force) + ' / ' + MATERIALS[m.mat].strength,
+                       'Beban ' + pct + '%' + (pct >= 100 ? ' (patah!)' : '')];
+        ctx.font = '13px system-ui';
+        const bw = Math.max.apply(null, lines.map(function (t) { return ctx.measureText(t).width; })) + 20, bh = 62;
+        const bx = Math.min(W - bw - 6, hover.x + 14), by = Math.max(6, hover.y - bh - 10);
+        ctx.fillStyle = 'rgba(10,20,30,.92)'; ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = stressColor(c.ratio); ctx.lineWidth = 2; ctx.strokeRect(bx, by, bw, bh);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#9fb3c4'; ctx.fillText(lines[0], bx + 10, by + 18);
+        ctx.fillStyle = '#fff'; ctx.fillText(lines[1], bx + 10, by + 36);
+        ctx.fillStyle = pct >= 100 ? '#ff7b6e' : '#fff'; ctx.fillText(lines[2], bx + 10, by + 54);
+      }
+    }
+
+    // keterangan warna hasil hitung
+    if (world.state === 'build' && world.calcValid) {
+      const lg = ctx.createLinearGradient(W - 232, 0, W - 32, 0);
+      lg.addColorStop(0, stressColor(0)); lg.addColorStop(0.5, stressColor(0.5)); lg.addColorStop(1, stressColor(1));
+      ctx.fillStyle = 'rgba(10,20,30,.55)'; ctx.fillRect(W - 252, 12, 240, 56);
+      ctx.fillStyle = lg; ctx.fillRect(W - 232, 38, 200, 8);
+      ctx.fillStyle = '#fff'; ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('Tegangan tanpa kendaraan', W - 242, 30);
+      ctx.textAlign = 'right'; ctx.fillText('0%', W - 236, 56); ctx.fillText('100%', W - 22, 56); ctx.textAlign = 'left';
+    }
 
     // teks bantu
     ctx.fillStyle = 'rgba(10,20,30,.55)'; ctx.fillRect(12, 12, 250, 28);
