@@ -84,7 +84,7 @@
     bar.hidden = true; help.hidden = true; overlay.hidden = true;
     updateStatus();
     if (allDone()) {
-      showCard('<h2>Seluruh kota terhubung!</h2><p>Dari kaki gunung sampai pulau seberang, semua kini terhubung berkat jembatan perusahaanmu.</p>' +
+      showCard('<h2>Seluruh kota terhubung!</h2><p>Dari Gunung Merapi sampai Nusa Kambangan, semua kini terhubung berkat jembatan perusahaanmu.</p>' +
                '<p>Kas akhir perusahaan: <b>' + rp(save.cash) + '</b></p>',
                [{ label: 'Lihat peta', cls: 'go', fn: function () {} }]);
     }
@@ -92,12 +92,10 @@
 
   function openLevel(l) {
     if (isDone(l)) { showToast('Jembatan ini sudah selesai dibangun.'); return; }
-    const poor = save.cash < l.est;
-    showCard('<h2>' + l.title + '</h2><p>' + cityById(l.from).name + ' ↔ ' + cityById(l.to).name + '</p><p>' + l.story + '</p>' +
-             '<p>Hadiah: <b>' + rp(l.reward) + '</b> &nbsp;·&nbsp; Perkiraan biaya: <b>' + rp(l.est) + '</b><br>Kas kamu: <b>' + rp(save.cash) + '</b></p>' +
-             (poor ? '<p style="color:#ff9a8f">Kasmu kurang dari perkiraan biaya. Sebaiknya kerjakan proyek lain dulu untuk mengumpulkan modal.</p>' : ''),
-             [{ label: poor ? 'Tetap coba' : 'Mulai proyek', cls: poor ? '' : 'go', fn: function () { enterLevel(l); } },
-              { label: 'Kembali', cls: poor ? 'go' : '', fn: function () {} }]);
+    showCard('<h2>' + cityById(l.from).name + ' ↔ ' + cityById(l.to).name + '</h2><p>' + l.story + '</p>' +
+             '<p>Hadiah: <b>' + rp(l.reward) + '</b><br>Kas kamu: <b>' + rp(save.cash) + '</b></p>',
+             [{ label: 'Mulai proyek', cls: 'go', fn: function () { enterLevel(l); } },
+              { label: 'Kembali', fn: function () {} }]);
   }
 
   function enterLevel(l) {
@@ -289,28 +287,27 @@
     // jembatan
     LEVELS.forEach(function (l) {
       const a = cityById(l.from), b = cityById(l.to);
-      const done = isDone(l), afford = save.cash >= l.est;
+      const done = isDone(l);
       ctx.lineCap = 'round';
       if (done) {
         ctx.strokeStyle = '#5b3d1f'; ctx.lineWidth = 10; line(a, b);
         ctx.strokeStyle = '#d9b27a'; ctx.lineWidth = 6; line(a, b);
       } else {
-        ctx.strokeStyle = afford ? '#fff' : 'rgba(255,255,255,.5)';
+        ctx.strokeStyle = '#fff';
         ctx.lineWidth = 4; ctx.setLineDash([10, 10]);
-        ctx.lineDashOffset = afford ? -clock * 20 : 0;
+        ctx.lineDashOffset = -clock * 20;
         line(a, b); ctx.setLineDash([]);
       }
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      const pw = 104, ph = done ? 26 : 44;
-      ctx.fillStyle = done ? '#5cc16f' : afford ? '#f2b44b' : '#a9b6c0';
+      const pw = 112, ph = 28;
+      ctx.fillStyle = done ? '#5cc16f' : '#f2b44b';
       roundRect(mx - pw / 2, my - ph / 2, pw, ph, 10); ctx.fill();
       ctx.strokeStyle = '#10202c'; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = '#10202c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       if (done) {
         ctx.font = 'bold 13px system-ui'; ctx.fillText('✓ Selesai', mx, my + 1);
       } else {
-        ctx.font = 'bold 13px system-ui'; ctx.fillText('Hadiah ' + l.reward, mx, my - 8);
-        ctx.font = '12px system-ui'; ctx.fillText('Biaya ~' + l.est, mx, my + 10);
+        ctx.font = 'bold 13px system-ui'; ctx.fillText('Hadiah ' + l.reward, mx, my + 1);
       }
       ctx.textBaseline = 'alphabetic';
     });
@@ -322,6 +319,8 @@
       ctx.strokeStyle = '#10202c'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(c.x, c.y, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#10202c'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)';
+      ctx.strokeText(c.name, c.x, c.y + 34);
       ctx.fillText(c.name, c.x, c.y + 34);
     });
 
@@ -329,7 +328,7 @@
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = 'bold 15px system-ui';
     ctx.fillText('Hubungkan semua kota!', 24, 34);
     ctx.font = '13px system-ui'; ctx.fillStyle = '#cfe0ec';
-    ctx.fillText('Pilih proyek sesuai kas. Hadiah masuk ke kas setelah selesai.', 24, 54);
+    ctx.fillText('Pilih proyek mana saja. Hadiah masuk ke kas setelah selesai.', 24, 54);
   }
 
   function roundRect(x, y, w, h, r) {
