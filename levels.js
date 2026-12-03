@@ -128,17 +128,17 @@
     },
     {
       id: 14, from: 'surabaya', to: 'sidoarjo', title: 'Sungai Tanpa Tumpuan', reward: 355,
-      story: 'Sungai sangat lebar tanpa tanah di tengah. Bangun tiang/menara sendiri sebagai tumpuan. Yang lewat: truk.',
-      leftX: 100, rightX: 900, leftY: 280, rightY: 280, waterY: 580, maxLen: 160,
+      story: 'Sungai sangat lebar tanpa tanah di tengah. Bangun menara sebagai tumpuan: jalan bisa naik ke puncak menara. Yang lewat: truk.',
+      leftX: 100, rightX: 900, leftY: 400, rightY: 400, waterY: 580, maxLen: 160,
       traffic: { type: 'truck', count: 1, gap: 100 },
-      towers: true,
+      towers: true, towerY: 300,
     },
     {
       id: 15, from: 'surabaya', to: 'madura', title: 'Selat Madura', reward: 415,
-      story: 'Selat lebar dengan perahu bertiang tinggi di tengahnya. Bangun menara di kedua sisinya. Banyak mobil melintas.',
-      leftX: 80, rightX: 920, leftY: 280, rightY: 280, waterY: 590, maxLen: 160,
+      story: 'Selat lebar dengan perahu bertiang tinggi di tengahnya. Jalan harus naik melewati perahu: bangun menara di kedua sisinya. Banyak mobil melintas.',
+      leftX: 80, rightX: 920, leftY: 400, rightY: 400, waterY: 590, maxLen: 160,
       traffic: { type: 'car', count: 3, gap: 90 },
-      towers: true,
+      towers: true, towerY: 300,
       boat: { x1: 440, x2: 560, y: 345 },
     },
   ];

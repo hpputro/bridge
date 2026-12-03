@@ -104,7 +104,7 @@
     drag = null; history = [];
     bar.hidden = false; help.hidden = false; overlay.hidden = true;
     $('btnTower').hidden = !l.towers;
-    help.innerHTML = HELP_BASE + (l.towers ? ' <b>Tiang</b>: klik di sungai untuk membangun menara tumpuan (biaya sesuai tingginya); pakai Hapus untuk membongkar tiang yang tidak ditempeli batang.' : '') +
+    help.innerHTML = HELP_BASE + (l.towers ? ' <b>Tiang</b>: klik posisi di sungai untuk membangun menara (tinggi tetap, dasarnya menancap ke tanah). Jalan bisa naik ke puncak menara. Pakai Hapus untuk membongkar tiang yang tidak ditempeli batang.' : '') +
                      (l.boat ? ' Perahu di tengah: tidak boleh ada simpul atau batang di area merah.' : '');
     setTool('road');
     refreshBar();
@@ -207,9 +207,8 @@
   }
 
   // Tiang boleh dibangun di sini? Mengembalikan teks alasan jika tidak.
-  function towerProblem(x, y) {
+  function towerProblem(x) {
     if (x < level.leftX + 80 || x > level.rightX - 80) return 'Tiang terlalu dekat tebing.';
-    if (y < level.leftY + 40 || y > level.waterY - 60) return 'Tinggi tiang tidak valid.';
     if (level.boat && x > level.boat.x1 - 60 && x < level.boat.x2 + 60) return 'Tiang terlalu dekat perahu.';
     for (const px of (level.pillars || [])) if (Math.abs(x - px) < 120) return 'Terlalu dekat tanah di tengah.';
     for (const t of world.towers) if (Math.abs(x - t.x) < 120) return 'Terlalu dekat tiang lain.';
@@ -236,7 +235,7 @@
     if (!world || world.state !== 'build' || !overlay.hidden) return;
     cv.setPointerCapture(e.pointerId);
     if (tool === 'tower') {
-      const tx = snap(p.x), ty = snap(p.y), why = towerProblem(tx, ty);
+      const tx = snap(p.x), ty = level.towerY, why = towerProblem(tx);
       if (why) { showToast(why); return; }
       if (world.cost() + world.towerCost(ty) > save.cash) { showToast('Kas tidak cukup.'); return; }
       world.addTower(tx, ty); history = []; refreshBar();
@@ -474,7 +473,7 @@
 
     // pratinjau tiang
     if (tool === 'tower' && world.state === 'build' && !drag) {
-      const tx = snap(hover.x), ty = snap(hover.y), why = towerProblem(tx, ty);
+      const tx = snap(hover.x), ty = level.towerY, why = towerProblem(tx);
       const price = world.towerCost(ty), bad = !!why || world.cost() + price > save.cash;
       if (tx > lv.leftX && tx < lv.rightX) {
         ctx.fillStyle = bad ? 'rgba(226,87,76,.35)' : 'rgba(110,120,135,.45)';
