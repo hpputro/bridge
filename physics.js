@@ -251,6 +251,9 @@
           if (veh.x < lv.leftX) {
             veh.y = this.leftY;
           } else if (veh.x >= lv.rightX) {
+            if (prevX < lv.rightX && Math.abs(veh.y - this.rightY) > 30) {
+              this.state = 'fail'; this.reason = 'Jalan tidak tersambung ke tepi tebing seberang: kendaraan tidak bisa melompat.'; return;
+            }
             veh.y = this.rightY;
             if (veh.x >= lv.rightX + 40) veh.passed = true;
           } else {
@@ -261,6 +264,8 @@
               veh.x = prevX; // terlalu curam: tertahan
               veh.stalled += dt;
               if (veh.stalled > 1.2) { this.state = 'fail'; this.reason = 'Tanjakan terlalu curam untuk kendaraan.'; return; }
+            } else if (Math.abs(r.y - veh.y) > 30) {
+              this.state = 'fail'; this.reason = 'Jalan tidak tersambung ke tepi tebing: kendaraan tidak bisa melompat naik atau turun.'; return;
             } else {
               veh.y = r.y;
               const li = this.nodes.indexOf(r.L), ri = this.nodes.indexOf(r.R);
