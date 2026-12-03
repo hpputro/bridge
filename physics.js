@@ -209,6 +209,7 @@
         const n = this.nodes[i];
         n.x = n.px = s.x; n.y = n.py = s.y;
       }, this);
+      this.snapshot = null;
     }
     this.beams.forEach(function (m) { m.broken = false; m.stress = 0; });
     this.vehicles = [];
