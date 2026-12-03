@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nusa Bridge Co.</title>
+<style>
+  :root { --bg:#14202b; --panel:#1d2f3f; --ink:#eef3f7; --mute:#93a7b8; --acc:#f2b44b; --ok:#5cc16f; --bad:#e2574c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.4 system-ui, sans-serif;
+         display:flex; flex-direction:column; align-items:center; min-height:100vh; }
+  header { width:100%; max-width:1000px; padding:10px 16px 4px; display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  h1 { margin:0; font-size:20px; letter-spacing:.3px; }
+  h1 span { color:var(--acc); }
+  #status { color:var(--mute); font-size:14px; text-align:right; }
+  #wrap { position:relative; width:100%; max-width:1000px; padding:0 16px; }
+  canvas { width:100%; height:auto; display:block; border-radius:10px; background:#9fd3f0; touch-action:none; }
+  #bar { width:100%; max-width:1000px; padding:10px 16px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  #bar[hidden] { display:none; }
+  button { font:inherit; color:var(--ink); background:var(--panel); border:2px solid #2d4659; border-radius:8px;
+           padding:7px 12px; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.on { border-color:var(--acc); background:#2b4258; }
+  button.go { background:var(--ok); border-color:var(--ok); color:#0b2312; font-weight:600; }
+  button.bad { background:#3a2323; border-color:#6b3535; }
+  button:disabled { opacity:.45; cursor:default; }
+  .sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .sp { flex:1; }
+  #budget { font-weight:600; }
+  #budget.over { color:var(--bad); }
+  #overlay { position:absolute; inset:0 16px; display:flex; align-items:center; justify-content:center;
+             background:rgba(10,18,26,.62); border-radius:10px; }
+  #overlay[hidden] { display:none; }
+  #card { background:var(--panel); border:2px solid #2d4659; border-radius:14px; padding:20px 24px; max-width:460px; width:88%; text-align:center; }
+  #card h2 { margin:0 0 6px; }
+  #card p { margin:6px 0 14px; color:#c9d6e0; }
+  #card .btns { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .stars { font-size:30px; letter-spacing:4px; color:var(--acc); }
+  #help[hidden] { display:none; }
+  #help { width:100%; max-width:1000px; padding:0 16px 18px; color:var(--mute); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Nusa <span>Bridge</span> Co.</h1>
+  <div id="status"></div>
+</header>
+
+<div id="wrap">
+  <canvas id="c" width="1000" height="600"></canvas>
+  <div id="overlay" hidden><div id="card"></div></div>
+</div>
+
+<div id="bar" hidden>
+  <button data-tool="road"><span class="sw" style="background:#c9a66b"></span>Jalan</button>
+  <button data-tool="wood"><span class="sw" style="background:#a0703c"></span>Kayu</button>
+  <button data-tool="steel"><span class="sw" style="background:#7d8da1"></span>Baja</button>
+  <button data-tool="erase">Hapus</button>
+  <span class="sp"></span>
+  <span id="budget"></span>
+  <button id="btnUndo">Urungkan</button>
+  <button id="btnTest" class="go">▶ Uji Jembatan</button>
+  <button id="btnMap">Peta</button>
+</div>
+
+<div id="help" hidden>
+  Seret dari titik tumpu (kotak) atau simpul mana pun untuk menarik batang. <b>Jalan</b> dilintasi kendaraan,
+  <b>Kayu</b> murah dan lemah, <b>Baja</b> mahal dan kuat. Rangka segitiga jauh lebih kokoh daripada garis lurus.
+  Warna batang saat uji: hijau = aman, merah = hampir patah.
+</div>
+
+<script src="physics.js"></script>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

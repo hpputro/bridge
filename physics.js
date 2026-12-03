@@ -1,0 +1,228 @@
+/* Mesin fisika jembatan: simpul (node) + batang (beam), metode Verlet.
+   Tanpa dependensi. Bisa dipakai di browser maupun Node (untuk pengujian). */
+(function (root) {
+  'use strict';
+
+  // strength = gaya aksial maksimum sebelum patah, k = kekakuan, cost = harga per 20px.
+  const MATERIALS = {
+    road:  { name: 'Jalan', cost: 2.0, strength: 12000, k: 9000,  color: '#c9a66b', road: true },
+    wood:  { name: 'Kayu',  cost: 1.0, strength: 9000,  k: 7000,  color: '#a0703c', road: false },
+    steel: { name: 'Baja',  cost: 3.5, strength: 36000, k: 20000, color: '#7d8da1', road: false },
+  };
+
+  const T = { G: 900, SUB: 6, ITER: 8, DAMP: 0.992, LOAD: 5200, SCALE: 1 };
+
+  function World(level) {
+    this.level = level;
+    this.nodes = [];
+    this.beams = [];
+    this.time = 0;
+    this.state = 'build'; // build | test | win | fail
+    this.reason = '';
+    this.vehicle = null;
+    this.snapshot = null;
+    this.maxStress = 0;
+
+    // Titik tumpu di tebing kiri & kanan, plus tumpuan tambahan dari level.
+    this.addNode(level.leftX, level.cliffY, true);
+    this.addNode(level.rightX, level.cliffY, true);
+    (level.anchors || []).forEach(function (a) { this.addNode(a.x, a.y, true); }, this);
+  }
+
+  const P = World.prototype;
+
+  P.addNode = function (x, y, fixed) {
+    const n = { x: x, y: y, px: x, py: y, fixed: !!fixed, ax: 0 };
+    this.nodes.push(n);
+    return this.nodes.length - 1;
+  };
+
+  P.findBeam = function (a, b) {
+    for (let i = 0; i < this.beams.length; i++) {
+      const m = this.beams[i];
+      if ((m.a === a && m.b === b) || (m.a === b && m.b === a)) return i;
+    }
+    return -1;
+  };
+
+  P.beamLen = function (a, b) {
+    const A = this.nodes[a], B = this.nodes[b];
+    return Math.hypot(B.x - A.x, B.y - A.y);
+  };
+
+  P.beamCost = function (a, b, mat) {
+    return Math.round(this.beamLen(a, b) / 20 * MATERIALS[mat].cost * 10) / 10;
+  };
+
+  P.restCost = function (m) {
+    return Math.round(m.rest / 20 * MATERIALS[m.mat].cost * 10) / 10;
+  };
+
+  P.addBeam = function (a, b, mat) {
+    if (a === b || this.findBeam(a, b) >= 0) return -1;
+    const len = this.beamLen(a, b);
+    this.beams.push({ a: a, b: b, mat: mat, rest: len, broken: false, stress: 0, lambda: 0,
+                      alpha: 1 / MATERIALS[mat].k });
+    return this.beams.length - 1;
+  };
+
+  P.cost = function () {
+    let c = 0;
+    for (const m of this.beams) c += this.restCost(m);
+    return Math.round(c * 10) / 10;
+  };
+
+  // Hapus simpul bebas (bukan tumpuan) beserta batang yang menempel.
+  P.removeNode = function (i) {
+    if (this.nodes[i].fixed) return;
+    this.beams = this.beams.filter(function (m) { return m.a !== i && m.b !== i; });
+    this.nodes.splice(i, 1);
+    this.beams.forEach(function (m) {
+      if (m.a > i) m.a--;
+      if (m.b > i) m.b--;
+    });
+  };
+
+  P.removeBeam = function (i) {
+    const m = this.beams[i];
+    this.beams.splice(i, 1);
+    // buang simpul bebas yang tidak punya batang lagi
+    [m.a, m.b].sort(function (x, y) { return y - x; }).forEach(function (n) {
+      if (n < this.nodes.length && !this.nodes[n].fixed &&
+          !this.beams.some(function (b) { return b.a === n || b.b === n; })) {
+        this.removeNode(n);
+      }
+    }, this);
+  };
+
+  P.start = function () {
+    this.snapshot = {
+      nodes: this.nodes.map(function (n) { return { x: n.x, y: n.y }; }),
+      beams: this.beams.map(function (m) { return m.broken; }),
+    };
+    this.nodes.forEach(function (n) { n.px = n.x; n.py = n.y; });
+    this.beams.forEach(function (m) { m.broken = false; m.stress = 0; });
+    const v = this.level.vehicle;
+    this.vehicle = { x: 10, y: this.level.cliffY, vy: 0, falling: false, stalled: 0,
+                     weight: v.weight, speed: v.speed };
+    this.time = 0;
+    this.maxStress = 0;
+    this.state = 'test';
+    this.reason = '';
+  };
+
+  P.reset = function () {
+    if (this.snapshot) {
+      this.snapshot.nodes.forEach(function (s, i) {
+        const n = this.nodes[i];
+        n.x = n.px = s.x; n.y = n.py = s.y;
+      }, this);
+    }
+    this.beams.forEach(function (m) { m.broken = false; m.stress = 0; });
+    this.vehicle = null;
+    this.state = 'build';
+    this.reason = '';
+  };
+
+  // Ruas jalan di bawah posisi x (yang paling atas), atau null.
+  P.roadAt = function (x) {
+    let best = null;
+    for (const m of this.beams) {
+      if (m.broken || !MATERIALS[m.mat].road) continue;
+      const A = this.nodes[m.a], B = this.nodes[m.b];
+      const lo = Math.min(A.x, B.x), hi = Math.max(A.x, B.x);
+      if (hi - lo < 1 || x < lo - 0.5 || x > hi + 0.5) continue;
+      const L = A.x < B.x ? A : B, R = A.x < B.x ? B : A;
+      const t = (x - L.x) / (R.x - L.x);
+      const y = L.y + (R.y - L.y) * t;
+      if (!best || y < best.y) {
+        best = { beam: m, y: y, t: t, L: L, R: R, slope: (R.y - L.y) / (R.x - L.x) };
+      }
+    }
+    return best;
+  };
+
+  P.step = function (dt) {
+    if (this.state !== 'test') return;
+    const G = T.G, SUB = T.SUB, ITER = T.ITER, DAMP = T.DAMP, LOAD = T.LOAD;
+    const lv = this.level, veh = this.vehicle, h = dt / SUB;
+
+    // ---- kendaraan: gerak & beban pada simpul ----
+    const load = new Float32Array(this.nodes.length);
+    if (!veh.falling) {
+      const prevY = veh.y;
+      veh.x += veh.speed * dt;
+      if (veh.x < lv.leftX) {
+        veh.y = lv.cliffY;
+      } else if (veh.x >= lv.rightX) {
+        veh.y = lv.cliffY;
+        if (veh.x >= lv.rightX + 40) { this.state = 'win'; return; }
+      } else {
+        const r = this.roadAt(veh.x);
+        if (!r) {
+          veh.falling = true; veh.vy = 0;
+        } else if (Math.abs(r.slope) > 0.75) {
+          veh.x -= veh.speed * dt; // terlalu curam: tertahan
+          veh.stalled += dt;
+          if (veh.stalled > 1.2) { this.state = 'fail'; this.reason = 'Tanjakan terlalu curam untuk kendaraan.'; return; }
+        } else {
+          veh.y = r.y;
+          const li = this.nodes.indexOf(r.L), ri = this.nodes.indexOf(r.R);
+          load[li] += veh.weight * (1 - r.t);
+          load[ri] += veh.weight * r.t;
+        }
+      }
+      void prevY;
+    } else {
+      veh.vy += T.G * dt;
+      veh.y += veh.vy * dt;
+      if (veh.y > lv.waterY) { this.state = 'fail'; this.reason = 'Kendaraan jatuh ke sungai.'; return; }
+    }
+
+    // ---- fisika simpul ----
+    const wind = lv.wind ? lv.wind * Math.sin(this.time * 1.7) : 0;
+    for (let s = 0; s < SUB; s++) {
+      this.time += h;
+      for (let i = 0; i < this.nodes.length; i++) {
+        const n = this.nodes[i];
+        if (n.fixed) continue;
+        const vx = (n.x - n.px) * DAMP, vy = (n.y - n.py) * DAMP;
+        n.px = n.x; n.py = n.y;
+        n.x += vx + wind * h * h;
+        n.y += vy + (G + load[i] * LOAD) * h * h;
+      }
+      for (const m of this.beams) m.lambda = 0;
+      for (let it = 0; it < ITER; it++) {
+        for (const m of this.beams) {
+          if (m.broken) continue;
+          const A = this.nodes[m.a], B = this.nodes[m.b];
+          if (A.fixed && B.fixed) continue;
+          const dx = B.x - A.x, dy = B.y - A.y;
+          const d = Math.hypot(dx, dy) || 1e-6;
+          const nx = dx / d, ny = dy / d;
+          const wA = A.fixed ? 0 : 1, wB = B.fixed ? 0 : 1;
+          const at = m.alpha / (h * h);
+          const dl = (-(d - m.rest) - at * m.lambda) / (wA + wB + at);
+          m.lambda += dl;
+          A.x -= wA * dl * nx; A.y -= wA * dl * ny;
+          B.x += wB * dl * nx; B.y += wB * dl * ny;
+        }
+      }
+    }
+
+    // ---- tegangan & patah ----
+    const hh = h * h;
+    for (const m of this.beams) {
+      if (m.broken) { m.stress = 1; continue; }
+      const force = Math.abs(m.lambda) / hh;
+      const s = force / MATERIALS[m.mat].strength;
+      m.stress = m.stress * 0.5 + s * 0.5; // haluskan getaran
+      if (m.stress > this.maxStress) this.maxStress = m.stress;
+      if (m.stress >= 1) m.broken = true;
+    }
+  };
+
+  const api = { World: World, MATERIALS: MATERIALS, tune: T };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.BridgePhysics = api;
+})(typeof window !== 'undefined' ? window : globalThis);
