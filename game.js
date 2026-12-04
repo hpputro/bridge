@@ -159,7 +159,7 @@
     if (!world) return;
     updateStatus();
     const el = $('budget');
-    el.textContent = world.free ? 'Proyek selesai · mode coba (tanpa biaya)' : 'Terpakai ' + rp(Math.ceil(world.spent)) + ' · Sisa kas ' + rp(Math.floor(avail()));
+    el.textContent = world.free ? 'Perkiraan Biaya: ' + rp(Math.ceil(world.cost())) : 'Terpakai ' + rp(Math.ceil(world.spent)) + ' · Sisa kas ' + rp(Math.floor(avail()));
     el.classList.toggle('over', avail() < 5);
     const testing = world.state === 'test';
     $('btnTest').textContent = world.state === 'build' ? '▶ Uji' : '↺ Perbaiki';
