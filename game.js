@@ -113,13 +113,15 @@
   function openLevel(l) {
     if (isDone(l)) {
       showCard('<h2>' + cityById(l.from).name + ' ↔ ' + cityById(l.to).name + '</h2><p>Proyek ini sudah selesai dan hadiahnya sudah diterima. Kamu masih bisa melihat dan mengubah jembatannya untuk coba-coba tanpa biaya, tetapi tidak bisa dikirim lagi.</p>',
-               [{ label: 'Lihat jembatan', cls: 'go', fn: function () { enterLevel(l); } },
+               [{ label: 'Lihat proyek', cls: 'go', fn: function () { enterLevel(l); } },
                 { label: 'Kembali', fn: function () {} }]);
       return;
     }
+    const wip = worlds[l.id] && worlds[l.id].beams.length > 0;
     showCard('<h2>' + cityById(l.from).name + ' ↔ ' + cityById(l.to).name + '</h2><p>' + l.story + '</p>' +
-             '<p>Hadiah: <b>' + rp(l.reward) + '</b><br>Kas kamu: <b>' + rp(save.cash) + '</b></p>',
-             [{ label: 'Mulai proyek', cls: 'go', fn: function () { enterLevel(l); } },
+             '<p>Hadiah: <b>' + rp(l.reward) + '</b><br>Kas kamu: <b>' + rp(save.cash) + '</b></p>' +
+             (wip ? '<p>Jembatan yang sedang kamu bangun masih tersimpan.</p>' : ''),
+             [{ label: wip ? 'Lanjutkan proyek' : 'Mulai proyek', cls: 'go', fn: function () { enterLevel(l); } },
               { label: 'Kembali', fn: function () {} }]);
   }
 
@@ -177,6 +179,7 @@
       if (fl.length) showToast('Cincin oranye = simpul jalan tanpa penopang. Sambungkan ke rangka.');
       chooseTest();
     } else {
+      if (worlds[level.id] !== world) { fx = null; enterLevel(level); return; }
       world.reset(); overlay.hidden = true; fx = null;
     }
     refreshBar();
@@ -223,11 +226,12 @@
                '<p>Kas: ' + rp(before) + ' → <b>' + rp(save.cash) + '</b></p>',
                [{ label: 'Ke Peta', cls: 'go', fn: goMap }], true);
     } else {
-      save.cash = before - cost; world.spent = 0; persist(); updateStatus();
+      save.cash = before - cost; persist(); updateStatus();
+      delete worlds[level.id];
       startFx('fail');
       showCard('<h2>Jembatan Gagal</h2><p>Dengan pengguna sebenarnya, ' + (world.reason ? world.reason.charAt(0).toLowerCase() + world.reason.slice(1) : 'jembatan runtuh') + '</p>' +
-               '<p>Biaya: <b>−' + rp(cost) + '</b></p><p>Kas: ' + rp(before) + ' → <b>' + rp(save.cash) + '</b></p><p>Proyek masih terbuka.</p>',
-               [{ label: 'Perbaiki', cls: 'go', fn: function () { world.reset(); fx = null; refreshBar(); } },
+               '<p>Biaya: <b>−' + rp(cost) + '</b></p><p>Kas: ' + rp(before) + ' → <b>' + rp(save.cash) + '</b></p><p>Proyek mulai dari nol lagi.</p>',
+               [{ label: 'Mulai proyek', cls: 'go', fn: function () { fx = null; enterLevel(level); } },
                 { label: 'Ke Peta', fn: goMap }], true);
     }
   }
