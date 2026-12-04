@@ -6,7 +6,7 @@
   const CITIES = BridgeLevels.CITIES, LEVELS = BridgeLevels.LEVELS, START_CASH = BridgeLevels.START_CASH;
 
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height, GRID = 20, SAVE_KEY = 'nusa-bridge-save-v3';
+  const W = cv.width, H = cv.height, GRID = 20, SAVE_KEY = 'nusa-bridge-save-v4';
   const $ = function (id) { return document.getElementById(id); };
   const bar = $('bar'), help = $('help'), overlay = $('overlay'), card = $('card');
 
@@ -102,7 +102,7 @@
     bar.hidden = true; help.hidden = true; overlay.hidden = true;
     updateStatus();
     if (allDone()) {
-      showCard('<h2>Seluruh kota terhubung!</h2><p>Dari Gunung Kidul sampai Pulau Madura, semua kini terhubung berkat jembatan perusahaanmu.</p>' +
+      showCard('<h2>Seluruh kota terhubung!</h2><p>Dari Piyungan sampai Pulau Madura, semua kini terhubung berkat jembatan perusahaanmu.</p>' +
                '<p>Kas akhir perusahaan: <b>' + rp(save.cash) + '</b></p>',
                [{ label: 'Lihat peta', cls: 'go', fn: function () {} }]);
     }

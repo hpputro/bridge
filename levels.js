@@ -22,9 +22,11 @@
   // Posisi kota di peta (kanvas 1000 x 600).
   const CITIES = [
     { id: 'yogya',       name: 'Metro Yogyakarta',  x: 70,  y: 505 },
-    { id: 'gunungkidul', name: 'Gunung Kidul',      x: 215, y: 560 },
+    { id: 'piyungan',    name: 'Distrik Piyungan',  x: 215, y: 545 },
+    { id: 'pathuk',      name: 'Bukit Pathuk',      x: 390, y: 550 },
     { id: 'depok',       name: 'Distrik Depok',     x: 190, y: 435 },
     { id: 'desa',        name: 'Desa Purwomartani', x: 345, y: 400 },
+    { id: 'cangkringan', name: 'Distrik Cangkringan', x: 330, y: 285 },
     { id: 'kalasan',     name: 'Distrik Kalasan',   x: 490, y: 350 },
     { id: 'solo',        name: 'Kota Solo',         x: 620, y: 300 },
     { id: 'madiun',      name: 'Kota Madiun',       x: 740, y: 355 },
@@ -32,10 +34,10 @@
     { id: 'sidoarjo',    name: 'Kota Sidoarjo',     x: 925, y: 380 },
     { id: 'madura',      name: 'Pulau Madura',      x: 930, y: 155 },
     { id: 'sleman',      name: 'Kota Sleman',       x: 95,  y: 355 },
-    { id: 'merapi',      name: 'Gunung Merapi',     x: 170, y: 260 },
-    { id: 'temanggung',  name: 'Kota Temanggung',   x: 300, y: 185 },
-    { id: 'ungaran',     name: 'Kota Ungaran',      x: 440, y: 130 },
-    { id: 'semarang',    name: 'Metro Semarang',    x: 595, y: 95 },
+    { id: 'merapi',      name: 'Gunung Merapi',     x: 190, y: 265 },
+    { id: 'temanggung',  name: 'Kota Temanggung',   x: 80,  y: 175 },
+    { id: 'ungaran',     name: 'Kota Ungaran',      x: 205, y: 105 },
+    { id: 'semarang',    name: 'Metro Semarang',    x: 345, y: 95 },
   ];
 
   // Modal awal perusahaan (juta rupiah).
@@ -46,95 +48,119 @@
   // boat = perahu penghalang di tengah (tidak boleh ada simpul/batang di area itu).
   const LEVELS = [
     {
-      id: 1, from: 'desa', to: 'kalasan', title: 'Selokan', reward: 75,
+      id: 1, from: 'desa', to: 'kalasan', title: 'Selokan',
       story: 'Selokan kecil menuju Kalasan. Satu ruas jalan saja sudah cukup untuk motor.',
-      leftX: 400, rightX: 500, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
+      leftX: 450, rightX: 550, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
       traffic: { type: 'motor', count: 1, gap: 60 },
     },
     {
-      id: 2, from: 'desa', to: 'depok', title: 'Sungai Kecil I', reward: 85,
-      story: 'Sungai kecil antara desa dan Depok. Pengguna: motor.',
-      leftX: 340, rightX: 660, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
+      id: 2, from: 'desa', to: 'cangkringan', title: 'Parit Cangkringan',
+      story: 'Parit kecil menuju Cangkringan. Pengguna: motor.',
+      leftX: 420, rightX: 580, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
       traffic: { type: 'motor', count: 1, gap: 60 },
     },
     {
-      id: 3, from: 'depok', to: 'yogya', title: 'Sungai Kecil II', reward: 100,
+      id: 3, from: 'desa', to: 'piyungan', title: 'Sungai Piyungan',
+      story: 'Sungai kecil menuju Piyungan, tebing kanan sedikit lebih tinggi. Pengguna: motor.',
+      leftX: 380, rightX: 620, leftY: 300, rightY: 280, waterY: 560, maxLen: 140,
+      traffic: { type: 'motor', count: 1, gap: 60 },
+    },
+    {
+      id: 4, from: 'piyungan', to: 'pathuk', title: 'Tanjakan Pathuk',
+      story: 'Jalan menanjak menuju Bukit Pathuk. Pengguna: motor.',
+      leftX: 340, rightX: 660, leftY: 300, rightY: 260, waterY: 560, maxLen: 140,
+      traffic: { type: 'motor', count: 1, gap: 60 },
+    },
+    {
+      id: 5, from: 'desa', to: 'depok', title: 'Sungai Kecil I',
+      story: 'Sungai kecil antara desa dan Depok. Pengguna: mobil.',
+      leftX: 380, rightX: 620, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
+      traffic: { type: 'car', count: 1, gap: 80 },
+    },
+    {
+      id: 6, from: 'cangkringan', to: 'merapi', title: 'Lereng Cangkringan',
+      story: 'Jurang di lereng Merapi dengan tanjakan. Pengguna: motor.',
+      leftX: 280, rightX: 720, leftY: 300, rightY: 240, waterY: 560, maxLen: 140,
+      traffic: { type: 'motor', count: 1, gap: 60 },
+    },
+    {
+      id: 7, from: 'depok', to: 'yogya', title: 'Sungai Kecil II',
       story: 'Sungai kecil menuju pusat kota Yogyakarta. Pengguna: mobil.',
       leftX: 340, rightX: 660, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
       traffic: { type: 'car', count: 1, gap: 80 },
     },
     {
-      id: 4, from: 'depok', to: 'sleman', title: 'Sungai Kecil III', reward: 120,
+      id: 8, from: 'yogya', to: 'piyungan', title: 'Jurang Kecil',
+      story: 'Jurang kecil menuju Piyungan. Tebing kanan lebih tinggi, jalannya menanjak. Pengguna: mobil.',
+      leftX: 340, rightX: 660, leftY: 300, rightY: 240, waterY: 560, maxLen: 140,
+      traffic: { type: 'car', count: 1, gap: 80 },
+    },
+    {
+      id: 9, from: 'depok', to: 'sleman', title: 'Sungai Kecil III',
       story: 'Sungai kecil menuju Sleman. Pengguna: truk.',
       leftX: 340, rightX: 660, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
       traffic: { type: 'truck', count: 1, gap: 100 },
     },
     {
-      id: 5, from: 'yogya', to: 'gunungkidul', title: 'Jurang Kecil', reward: 145,
-      story: 'Jurang kecil menuju Gunung Kidul. Tebing kanan lebih tinggi, jalannya menanjak. Pengguna: mobil.',
-      leftX: 340, rightX: 660, leftY: 300, rightY: 240, waterY: 560, maxLen: 140,
-      traffic: { type: 'car', count: 1, gap: 80 },
-    },
-    {
-      id: 6, from: 'sleman', to: 'merapi', title: 'Jurang Tanjakan', reward: 175,
+      id: 10, from: 'sleman', to: 'merapi', title: 'Jurang Tanjakan',
       story: 'Jurang kecil di lereng Merapi dengan tanjakan lebih curam. Pengguna: truk.',
       leftX: 340, rightX: 660, leftY: 330, rightY: 240, waterY: 560, maxLen: 140,
       traffic: { type: 'truck', count: 1, gap: 100 },
     },
     {
-      id: 7, from: 'kalasan', to: 'solo', title: 'Sungai Sedang I', reward: 210,
+      id: 11, from: 'kalasan', to: 'solo', title: 'Sungai Sedang I',
       story: 'Sungai sedang menuju Solo. Pengguna: mobil.',
       leftX: 280, rightX: 720, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
       traffic: { type: 'car', count: 1, gap: 80 },
     },
     {
-      id: 8, from: 'merapi', to: 'temanggung', title: 'Jurang Lebar', reward: 250,
+      id: 12, from: 'merapi', to: 'temanggung', title: 'Jurang Lebar',
       story: 'Jurang lebar dengan lembah di tengah yang bisa jadi tumpuan. Pengguna: mobil.',
       leftX: 200, rightX: 800, leftY: 280, rightY: 280, waterY: 580, maxLen: 150,
       traffic: { type: 'car', count: 1, gap: 80 },
       pillars: [500],
     },
     {
-      id: 9, from: 'temanggung', to: 'ungaran', title: 'Turunan Tajam', reward: 295,
+      id: 13, from: 'temanggung', to: 'ungaran', title: 'Turunan Tajam',
       story: 'Jurang kecil dengan turunan yang sangat tajam. Pengguna: truk.',
       leftX: 340, rightX: 660, leftY: 220, rightY: 370, waterY: 560, maxLen: 140,
       traffic: { type: 'truck', count: 1, gap: 100 },
     },
     {
-      id: 10, from: 'ungaran', to: 'semarang', title: 'Sungai Padat', reward: 345,
-      story: 'Sungai kecil, tapi rombongan motor melintas bersamaan.',
-      leftX: 340, rightX: 660, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
+      id: 14, from: 'ungaran', to: 'semarang', title: 'Sungai Padat',
+      story: 'Sungai sedang, tapi rombongan motor melintas bersamaan.',
+      leftX: 280, rightX: 720, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
       traffic: { type: 'motor', count: 3, gap: 70 },
     },
     {
-      id: 11, from: 'solo', to: 'madiun', title: 'Sungai Sedang II', reward: 400,
+      id: 15, from: 'solo', to: 'madiun', title: 'Sungai Sedang II',
       story: 'Sungai sedang menuju Madiun. Pengguna: truk.',
       leftX: 280, rightX: 720, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
       traffic: { type: 'truck', count: 1, gap: 100 },
     },
     {
-      id: 12, from: 'madiun', to: 'surabaya', title: 'Sungai Lebar', reward: 460,
+      id: 16, from: 'madiun', to: 'surabaya', title: 'Sungai Lebar',
       story: 'Sungai lebar dengan tanah di tengahnya. Banyak mobil melintas.',
       leftX: 240, rightX: 760, leftY: 280, rightY: 280, waterY: 580, maxLen: 150,
       traffic: { type: 'car', count: 3, gap: 90 },
       pillars: [500],
     },
     {
-      id: 13, from: 'semarang', to: 'surabaya', title: 'Sungai Sangat Lebar', reward: 525,
+      id: 17, from: 'semarang', to: 'surabaya', title: 'Sungai Sangat Lebar',
       story: 'Sungai sangat lebar dengan tiga gundukan tanah di tengahnya. Rombongan truk melintas.',
       leftX: 100, rightX: 900, leftY: 280, rightY: 280, waterY: 580, maxLen: 160,
       traffic: { type: 'truck', count: 3, gap: 120 },
       pillars: [300, 500, 700],
     },
     {
-      id: 14, from: 'surabaya', to: 'sidoarjo', title: 'Sungai Tanpa Tumpuan', reward: 595,
+      id: 18, from: 'surabaya', to: 'sidoarjo', title: 'Sungai Tanpa Tumpuan',
       story: 'Sungai sangat lebar tanpa tanah di tengah. Bangun menara sebagai tumpuan: jalan bisa naik ke puncak menara. Pengguna: truk.',
       leftX: 100, rightX: 900, leftY: 400, rightY: 400, waterY: 580, maxLen: 160,
       traffic: { type: 'truck', count: 1, gap: 100 },
       towers: true, towerY: 300,
     },
     {
-      id: 15, from: 'surabaya', to: 'madura', title: 'Selat Madura', reward: 670,
+      id: 19, from: 'surabaya', to: 'madura', title: 'Selat Madura',
       story: 'Selat lebar dengan perahu bertiang tinggi di tengahnya. Jalan harus naik melewati perahu: bangun menara di kedua sisinya. Banyak mobil melintas.',
       leftX: 80, rightX: 920, leftY: 400, rightY: 400, waterY: 590, maxLen: 160,
       traffic: { type: 'car', count: 3, gap: 90 },
@@ -142,6 +168,9 @@
       boat: { x1: 440, x2: 560, y: 345 },
     },
   ];
+
+  // Hadiah: 75 untuk level 1, kenaikan tiap level +10, +15, +20, ... (bertambah 5).
+  LEVELS.forEach(function (l, i) { l.reward = 75 + 10 * i + 5 * i * (i - 1) / 2; });
 
   // Lengkapi data turunan: tumpuan dinding dan tanah/pilar.
   LEVELS.forEach(function (l) {
