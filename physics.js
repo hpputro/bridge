@@ -248,7 +248,13 @@
         if (veh.passed) continue;
         if (!veh.falling) {
           const prevX = veh.x;
-          veh.x += veh.speed * dt;
+          // Turun +10, naik -10 (tidak peduli kemiringan); datar = kecepatan dasar.
+          let adj = 0;
+          if (veh.x >= lv.leftX && veh.x < lv.rightX) {
+            const r0 = this.roadAt(veh.x);
+            if (r0 && Math.abs(r0.slope) > 0.001) adj = r0.slope > 0 ? 10 : -10;
+          }
+          veh.x += (veh.speed + adj) * dt;
           if (veh.x < lv.leftX) {
             veh.y = this.leftY;
           } else if (veh.x >= lv.rightX) {
