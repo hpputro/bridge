@@ -18,10 +18,10 @@
   #btnReset[hidden] { display:none; }
   #wrap { position:relative; width:100%; max-width:1000px; padding:0 16px; }
   canvas { width:100%; height:auto; display:block; border-radius:10px; background:#9fd3f0; touch-action:none; }
-  #bar { width:100%; max-width:1000px; padding:10px 16px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  #bar { width:100%; max-width:1000px; padding:10px 16px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
   #bar[hidden] { display:none; }
   button { font:inherit; color:var(--ink); background:var(--panel); border:2px solid #2d4659; border-radius:8px;
-           padding:7px 12px; cursor:pointer; }
+           padding:7px 9px; cursor:pointer; }
   button:hover { border-color:var(--acc); }
   button.on { border-color:var(--acc); background:#2b4258; }
   button.go { background:var(--ok); border-color:var(--ok); color:#0b2312; font-weight:600; }
@@ -63,6 +63,7 @@
   <span class="sp"></span>
   <span id="budget"></span>
   <button id="btnUndo">Urungkan</button>
+  <button id="btnBuild" class="on">Bangun</button>
   <button id="btnCalc">Hitung</button>
   <button id="btnTest" class="go">▶ Uji</button>
   <button id="btnMap">Peta</button>

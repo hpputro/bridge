@@ -125,7 +125,7 @@
     $('btnTower').hidden = !l.towers;
     help.innerHTML = HELP_BASE + (l.towers ? ' <b>Tiang</b>: klik posisi di sungai untuk membangun menara (tinggi tetap, dasarnya menancap ke tanah). Jalan bisa naik ke puncak menara. Pakai Hapus untuk membongkar tiang yang tidak ditempeli batang.' : '') +
                      (l.boat ? ' Perahu di tengah: tidak boleh ada simpul atau batang di area merah.' : '');
-    setTool('road');
+    setTool('road'); setView('bangun');
     refreshBar();
     updateStatus();
   }
@@ -149,7 +149,7 @@
     el.classList.toggle('over', avail() < 5);
     const testing = world.state === 'test';
     $('btnTest').textContent = world.state === 'build' ? '▶ Uji' : '↺ Perbaiki';
-    $('btnCalc').hidden = world.state !== 'build';
+    $('btnCalc').hidden = $('btnBuild').hidden = world.state !== 'build';
     $('btnTest').className = world.state === 'build' ? 'go' : '';
     $('btnUndo').disabled = world.state !== 'build' || !history.length;
     void testing;
@@ -247,9 +247,18 @@
     }
   }
 
+  let viewMode = 'bangun';     // 'bangun' = warna bahan, 'hitung' = warna tegangan
+  function setView(m) {
+    viewMode = m;
+    $('btnBuild').classList.toggle('on', m === 'bangun');
+    $('btnCalc').classList.toggle('on', m === 'hitung');
+    if (m === 'bangun' && world) world.calcValid = false;
+  }
+  $('btnBuild').onclick = function () { setView('bangun'); };
   $('btnCalc').onclick = function () {
     if (!world || world.state !== 'build') return;
     if (!world.beams.length) { showToast('Pasang batang dulu.'); return; }
+    setView('hitung');
     world.calc();
     showToast('Tegangan tanpa kendaraan. Arahkan kursor ke batang untuk melihat angkanya.');
   };
@@ -746,7 +755,11 @@
         acc += dt;
         while (acc >= 1 / 60) { world.step(1 / 60); acc -= 1 / 60; }
       } else { acc = 0; }
-      if (world.state === 'build') reported = false;
+      if (world.state === 'build') {
+        reported = false;
+        if (viewMode === 'hitung' && !world.calcValid && !drag && world.beams.length) world.calc();
+        else if (viewMode === 'hitung' && !world.beams.length) world.calcValid = false;
+      }
       checkResult();
       const sh = fxShake();
       ctx.save();
