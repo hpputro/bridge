@@ -28,10 +28,11 @@
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
       if (s && typeof s.cash === 'number' && s.done) {
         if (!s.fleet) s.fleet = newFleet();
+        if (!s.designs) s.designs = {};
         return s;
       }
     } catch (e) { /* abaikan */ }
-    return { cash: START_CASH, done: {}, fleet: newFleet() };
+    return { cash: START_CASH, done: {}, fleet: newFleet(), designs: {} };
   }
   // Armada uji: tingkat 0 = belum punya, 1 = satu kendaraan, 2 = banyak kendaraan.
   function newFleet() { return { motor: 1, car: 0, truck: 0 }; }
@@ -53,7 +54,8 @@
     return JSON.stringify({ nodes: world.nodes, beams: world.beams, towers: world.towers, spent: world.spent });
   }
   function pushHistory() { history.push(snapshot()); }
-  function addSpent(v) { world.spent = Math.round((world.spent + v) * 10) / 10; }
+  function canAfford(price) { return world.free || world.spent + price <= save.cash; }
+  function addSpent(v) { if (world.free) return; world.spent = Math.round((world.spent + v) * 10) / 10; }
   function rp(n) { return 'Rp ' + Math.round(n) + ' jt'; }
   function connected(id) {
     // kota terhubung ke jaringan Desa Asri lewat jembatan yang sudah selesai
@@ -109,7 +111,12 @@
   }
 
   function openLevel(l) {
-    if (isDone(l)) { showToast('Jembatan ini sudah selesai dibangun.'); return; }
+    if (isDone(l)) {
+      showCard('<h2>' + cityById(l.from).name + ' ↔ ' + cityById(l.to).name + '</h2><p>Proyek ini sudah selesai dan hadiahnya sudah diterima. Kamu masih bisa melihat dan mengubah jembatannya untuk coba-coba tanpa biaya, tetapi tidak bisa dikirim lagi.</p>',
+               [{ label: 'Lihat jembatan', cls: 'go', fn: function () { enterLevel(l); } },
+                { label: 'Kembali', fn: function () {} }]);
+      return;
+    }
     showCard('<h2>' + cityById(l.from).name + ' ↔ ' + cityById(l.to).name + '</h2><p>' + l.story + '</p>' +
              '<p>Hadiah: <b>' + rp(l.reward) + '</b><br>Kas kamu: <b>' + rp(save.cash) + '</b></p>',
              [{ label: 'Mulai proyek', cls: 'go', fn: function () { enterLevel(l); } },
@@ -118,8 +125,15 @@
 
   function enterLevel(l) {
     screen = 'level'; level = l;
-    if (!worlds[l.id]) { worlds[l.id] = new World(l); worlds[l.id].spent = 0; }
-    world = worlds[l.id]; world.reset();
+    if (!worlds[l.id]) {
+      const w = new World(l); w.spent = 0;
+      if (save.designs[l.id]) {
+        const d = JSON.parse(save.designs[l.id]);
+        w.nodes = d.nodes; w.beams = d.beams; w.towers = d.towers;
+      }
+      worlds[l.id] = w;
+    }
+    world = worlds[l.id]; world.free = isDone(l); world.reset();
     drag = null; history = [];
     bar.hidden = false; help.hidden = false; overlay.hidden = true;
     $('btnTower').hidden = !l.towers;
@@ -145,7 +159,7 @@
     if (!world) return;
     updateStatus();
     const el = $('budget');
-    el.textContent = 'Terpakai ' + rp(Math.ceil(world.spent)) + ' · Sisa kas ' + rp(Math.floor(avail()));
+    el.textContent = world.free ? 'Proyek selesai · mode coba (tanpa biaya)' : 'Terpakai ' + rp(Math.ceil(world.spent)) + ' · Sisa kas ' + rp(Math.floor(avail()));
     el.classList.toggle('over', avail() < 5);
     const testing = world.state === 'test';
     $('btnTest').textContent = world.state === 'build' ? '▶ Uji' : '↺ Perbaiki';
@@ -194,6 +208,7 @@
   }
 
   function submitBridge() {
+    if (isDone(level)) return;
     world.reset(); world.start(level.traffic);
     for (let i = 0; i < 6000 && world.state === 'test'; i++) world.step(1 / 60);
     reported = true; refreshBar();
@@ -201,7 +216,7 @@
     const before = save.cash;
     if (world.state === 'win') {
       save.cash = before - cost + level.reward;
-      save.done[level.id] = true; delete worlds[level.id]; persist(); updateStatus();
+      save.done[level.id] = true; save.designs[level.id] = snapshot(); world.spent = 0; world.free = true; persist(); updateStatus();
       startFx('win');
       showCard('<h2>Selamat: Jembatan Berhasil</h2>' +
                '<p>Biaya: <b>−' + rp(cost) + '</b><br>Hadiah: <b>+' + rp(level.reward) + '</b></p>' +
@@ -343,7 +358,7 @@
     if (tool === 'tower') {
       const tx = snap(p.x), ty = level.towerY, why = towerProblem(tx);
       if (why) { showToast(why); return; }
-      if (world.spent + world.towerCost(ty) > save.cash) { showToast('Kas tidak cukup.'); return; }
+      if (!canAfford(world.towerCost(ty))) { showToast('Kas tidak cukup.'); return; }
       pushHistory(); world.addTower(tx, ty); addSpent(world.towerCost(ty)); refreshBar();
       return;
     }
@@ -383,7 +398,7 @@
     if (to >= 0 && world.findBeam(from, to) >= 0) { showToast('Batang itu sudah ada.'); return; }
     if (world.segHitsBoat(A.x, A.y, bx, by)) { showToast('Terhalang perahu.'); return; }
     const price = Math.round(len / 20 * MATERIALS[tool].cost * 10) / 10;
-    if (world.spent + price > save.cash) { showToast('Kas tidak cukup.'); return; }
+    if (!canAfford(price)) { showToast('Kas tidak cukup.'); return; }
     pushHistory();
     if (to < 0) to = world.addNode(tx, ty, false);
     world.addBeam(from, to, tool);
@@ -581,7 +596,7 @@
     // pratinjau tiang
     if (tool === 'tower' && world.state === 'build' && !drag) {
       const tx = snap(hover.x), ty = level.towerY, why = towerProblem(tx);
-      const price = world.towerCost(ty), bad = !!why || world.spent + price > save.cash;
+      const price = world.towerCost(ty), bad = !!why || !canAfford(price);
       if (tx > lv.leftX && tx < lv.rightX) {
         ctx.fillStyle = bad ? 'rgba(226,87,76,.35)' : 'rgba(110,120,135,.45)';
         ctx.fillRect(tx - 16, ty, 32, H - ty); ctx.fillRect(tx - 48, ty - 6, 96, 12);
@@ -598,7 +613,7 @@
       if (ni >= 0) { tx = world.nodes[ni].x; ty = world.nodes[ni].y; } else { tx = snap(tx); ty = snap(ty); }
       const len = Math.hypot(tx - A.x, ty - A.y);
       const price = Math.round(len / 20 * MATERIALS[tool].cost * 10) / 10;
-      const bad = len > lv.maxLen || world.spent + price > save.cash || (ni < 0 && blocked(tx, ty)) || world.segHitsBoat(A.x, A.y, tx, ty);
+      const bad = len > lv.maxLen || !canAfford(price) || (ni < 0 && blocked(tx, ty)) || world.segHitsBoat(A.x, A.y, tx, ty);
       ctx.strokeStyle = bad ? '#e2574c' : 'rgba(30,40,50,.75)';
       ctx.lineWidth = 3; ctx.setLineDash([8, 6]); line(A, { x: tx, y: ty }); ctx.setLineDash([]);
       ctx.fillStyle = '#10202c'; ctx.font = '13px system-ui'; ctx.textAlign = 'left';
@@ -734,9 +749,9 @@
     if (world.state !== 'win' && world.state !== 'fail') return;
     reported = true; refreshBar();
     if (world.state === 'win') {
-      showCard('<h2>Jembatan Berhasil Diuji</h2><p>Uji coba berhasil. Pengguna sebenarnya baru dicoba saat jembatan dikirimkan.</p>',
-               [{ label: 'Perbaiki', fn: function () { world.reset(); refreshBar(); } },
-                { label: 'Kirimkan', cls: 'go', fn: submitBridge }], true);
+      const btns = [{ label: 'Perbaiki', fn: function () { world.reset(); refreshBar(); } }];
+      if (!isDone(level)) btns.push({ label: 'Kirimkan', cls: 'go', fn: submitBridge });
+      showCard('<h2>Jembatan Berhasil Diuji</h2><p>' + (isDone(level) ? 'Proyek ini sudah selesai, jadi tidak bisa dikirim lagi.' : 'Uji coba berhasil. Pengguna sebenarnya baru dicoba saat jembatan dikirimkan.') + '</p>', btns, true);
     } else {
       const fb = world.firstBreak;
       const hint = fb
@@ -780,7 +795,7 @@
   // untuk debugging / pengujian otomatis
   $('btnReset').onclick = function () {
     if (!confirm('Mulai ulang dari awal? Kas dan semua jembatan akan direset.')) return;
-    save = { cash: START_CASH, done: {}, fleet: newFleet() }; Object.keys(worlds).forEach(function (k) { delete worlds[k]; }); persist(); goMap();
+    save = { cash: START_CASH, done: {}, fleet: newFleet(), designs: {} }; Object.keys(worlds).forEach(function (k) { delete worlds[k]; }); persist(); goMap();
   };
 
   window.__game = { get world() { return world; }, enterLevel: enterLevel, LEVELS: LEVELS, goMap: goMap, getSave: function () { return save; } };
