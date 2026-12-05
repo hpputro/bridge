@@ -82,7 +82,7 @@
   };
 
   P.restCost = function (m) {
-    return Math.round((m.rest / 20 * MATERIALS[m.mat].cost + (m.planted ? this.plantFee(m.rest) : 0)) * 10) / 10;
+    return this.priceOf(this.nodes[m.a].x, this.nodes[m.a].y, this.nodes[m.b].x, this.nodes[m.b].y, m.mat);
   };
 
   P.addBeam = function (a, b, mat) {
@@ -91,9 +91,19 @@
     this.calcValid = false;
     const A = this.nodes[a], B = this.nodes[b];
     // beton tertanam: satu ujung di tanah, tegak lurus ke atas -> pangkalnya kaku (tidak berengsel), menahan gaya samping seperti kantilever
-    const planted = mat === 'concrete' && ((A.ground && !B.fixed && B.x === A.x && B.y < A.y) || (B.ground && !A.fixed && A.x === B.x && A.y < B.y));
+    // beton tertanam: ujung bawah (simpul tanah) terkubur, ujung atas bebas. Pangkal kaku (kantilever);
+    // kekuatannya penuh bila kedalaman >= PLANT.depthOf(tinggi bebas), kalau kurang dalam ikut berkurang.
+    let planted = false, pf = 0, ph = len;
+    if (mat === 'concrete' && A.x === B.x) {
+      const base = A.y > B.y ? A : B, tip = A.y > B.y ? B : A, s = this.surfaceAt(base.x);
+      if (base.ground && base.fixed && !tip.fixed && s !== null && base.y > s) {
+        ph = Math.max(20, tip.y < s ? s - tip.y : 20);
+        pf = Math.min(1, (base.y - s) / PLANT.depthOf(ph));
+        planted = pf >= 0.15;
+      }
+    }
     this.beams.push({ a: a, b: b, mat: mat, rest: len, broken: false, stress: 0, lambda: 0,
-                      alpha: 1 / MATERIALS[mat].k, planted: planted, lat: 0 });
+                      alpha: 1 / MATERIALS[mat].k, planted: planted, pf: pf, ph: ph, lat: 0 });
     return this.beams.length - 1;
   };
 
@@ -105,7 +115,23 @@
   };
 
   // Beton yang ditanam ke dalam tanah (kedalaman = setengah tinggi tiang) 3x lebih mahal daripada beton di udara.
-  P.plantFee = function (len) { return Math.round(PLANT.depthOf(len) / 20 * MATERIALS.concrete.cost * PLANT.mult * 10) / 10; };
+  // permukaan tanah di kolom x (null bila x di atas jurang)
+  P.surfaceAt = function (x) {
+    if (x < this.level.leftX) return this.leftY;
+    if (x > this.level.rightX) return this.rightY;
+    return null;
+  };
+  // panjang bagian batang tegak yang berada di dalam tanah
+  P.buriedLen = function (x1, y1, x2, y2) {
+    const s = x1 === x2 ? this.surfaceAt(x1) : null;
+    if (s === null) return 0;
+    return Math.max(0, Math.max(y1, y2) - Math.max(Math.min(y1, y2), s));
+  };
+  // harga batang: bagian yang terkubur di tanah PLANT.mult kali lebih mahal
+  P.priceOf = function (x1, y1, x2, y2, mat) {
+    const len = Math.hypot(x2 - x1, y2 - y1), c = MATERIALS[mat].cost;
+    return Math.round((len / 20 * c + this.buriedLen(x1, y1, x2, y2) / 20 * c * (PLANT.mult - 1)) * 10) / 10;
+  };
   // Pondasi di air: harga naik tidak linear terhadap tinggi (dasar sungai sampai puncak).
   P.towerCost = function (topY) {
     const h = Math.max(40, this.level.waterY - topY);
@@ -337,8 +363,8 @@
         for (const m of this.beams) {
           if (m.broken) continue;
           if (m.planted) {
-            const gA = this.nodes[m.a].ground, base = gA ? this.nodes[m.a] : this.nodes[m.b], tip = gA ? this.nodes[m.b] : this.nodes[m.a];
-            const aL = (1 / (PLANT.k * Math.pow(100 / m.rest, 3))) / (h * h);
+            const lowA = this.nodes[m.a].y > this.nodes[m.b].y, base = lowA ? this.nodes[m.a] : this.nodes[m.b], tip = lowA ? this.nodes[m.b] : this.nodes[m.a];
+            const aL = (1 / (PLANT.k * Math.pow(100 / m.ph, 3) * m.pf)) / (h * h);
             const dlL = (-(tip.x - base.x) - aL * m.lat) / (1 + aL);
             m.lat += dlL; tip.x += dlL;
           }
@@ -368,7 +394,7 @@
       let cap = comp && mat.comp ? mat.comp : mat.strength;
       if (comp && mat.lc && m.rest > mat.lc) cap *= (mat.lc / m.rest) * (mat.lc / m.rest); // tekuk
       let s = force / cap;
-      if (m.planted) s = Math.max(s, (Math.abs(m.lat) / hh) / (PLANT.f * 100 / m.rest));
+      if (m.planted) s = Math.max(s, (Math.abs(m.lat) / hh) / (PLANT.f * 100 / m.ph * m.pf));
       m.stress = m.stress * 0.5 + s * 0.5; // haluskan getaran
       m.cap = cap; m.comp = comp;
       m.force = m.stress * cap;
