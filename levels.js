@@ -35,6 +35,7 @@
     { id: 'madura',      name: 'Pulau Madura',      x: 930, y: 155 },
     { id: 'sleman',      name: 'Kota Sleman',       x: 95,  y: 355 },
     { id: 'merapi',      name: 'Gunung Merapi',     x: 190, y: 265 },
+    { id: 'boyolali',     name: 'Kota Boyolali',     x: 320, y: 190 },
     { id: 'temanggung',  name: 'Kota Temanggung',   x: 80,  y: 175 },
     { id: 'ungaran',     name: 'Kota Ungaran',      x: 205, y: 105 },
     { id: 'semarang',    name: 'Metro Semarang',    x: 345, y: 95 },
@@ -44,7 +45,7 @@
   const START_CASH = 100;
 
   // traffic: jenis kendaraan (motor/car/truck), count = jumlah, gap = jarak antar kendaraan (px).
-  // leftY/rightY = tinggi tebing kiri/kanan. towers = pemain boleh membangun tiang/menara.
+  // leftY/rightY = tinggi tebing kiri/kanan. towers = pemain boleh memancang pondasi (tiang) di sungai, tinggi bebas.
   // boat = perahu penghalang di tengah (tidak boleh ada simpul/batang di area itu).
   const LEVELS = [
     {
@@ -121,50 +122,64 @@
       pillars: [500],
     },
     {
-      id: 13, from: 'temanggung', to: 'ungaran', title: 'Turunan Tajam',
+      id: 13, from: 'merapi', to: 'boyolali', title: 'Jurang Tanpa Tanah',
+      story: 'Jurang lebar seperti di Temanggung, tapi tanpa tanah di tengah. Pakai batang panjang, atau pancangkan pondasi di dasar jurang sebagai tumpuan. Pengguna: mobil.',
+      leftX: 200, rightX: 800, leftY: 280, rightY: 280, waterY: 580, maxLen: 160,
+      traffic: { type: 'car', count: 1, gap: 80 },
+      towers: true,
+    },
+    {
+      id: 14, from: 'temanggung', to: 'ungaran', title: 'Turunan Tajam',
       story: 'Jurang kecil dengan turunan yang sangat tajam. Pengguna: truk.',
       leftX: 340, rightX: 660, leftY: 220, rightY: 370, waterY: 560, maxLen: 140,
       traffic: { type: 'truck', count: 1, gap: 100 },
     },
     {
-      id: 14, from: 'ungaran', to: 'semarang', title: 'Sungai Padat',
+      id: 15, from: 'ungaran', to: 'semarang', title: 'Sungai Padat',
       story: 'Sungai sedang, tapi rombongan motor melintas bersamaan.',
       leftX: 280, rightX: 720, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
       traffic: { type: 'motor', count: 3, gap: 70 },
     },
     {
-      id: 15, from: 'solo', to: 'madiun', title: 'Sungai Sedang II',
+      id: 16, from: 'boyolali', to: 'semarang', title: 'Turunan Boyolali',
+      story: 'Turunan yang tajam dan lebih lebar. Pondasi di tengah bisa membantu. Pengguna: truk.',
+      leftX: 280, rightX: 720, leftY: 220, rightY: 370, waterY: 560, maxLen: 140,
+      traffic: { type: 'truck', count: 1, gap: 100 },
+      towers: true,
+    },
+    {
+      id: 17, from: 'solo', to: 'madiun', title: 'Sungai Sedang II',
       story: 'Sungai sedang menuju Madiun. Pengguna: truk.',
       leftX: 280, rightX: 720, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
       traffic: { type: 'truck', count: 1, gap: 100 },
     },
     {
-      id: 16, from: 'madiun', to: 'surabaya', title: 'Sungai Lebar',
+      id: 18, from: 'madiun', to: 'surabaya', title: 'Sungai Lebar',
       story: 'Sungai lebar dengan tanah di tengahnya. Banyak mobil melintas.',
       leftX: 240, rightX: 760, leftY: 280, rightY: 280, waterY: 580, maxLen: 150,
       traffic: { type: 'car', count: 3, gap: 90 },
       pillars: [500],
     },
     {
-      id: 17, from: 'semarang', to: 'surabaya', title: 'Sungai Sangat Lebar',
+      id: 19, from: 'semarang', to: 'surabaya', title: 'Sungai Sangat Lebar',
       story: 'Sungai sangat lebar dengan tiga gundukan tanah di tengahnya. Rombongan truk melintas.',
       leftX: 100, rightX: 900, leftY: 280, rightY: 280, waterY: 580, maxLen: 160,
       traffic: { type: 'truck', count: 3, gap: 120 },
       pillars: [300, 500, 700],
     },
     {
-      id: 18, from: 'surabaya', to: 'sidoarjo', title: 'Sungai Tanpa Tumpuan',
-      story: 'Sungai sangat lebar tanpa tanah di tengah. Bangun menara sebagai tumpuan: jalan bisa naik ke puncak menara. Pengguna: truk.',
+      id: 20, from: 'surabaya', to: 'sidoarjo', title: 'Sungai Tanpa Tumpuan',
+      story: 'Sungai sangat lebar tanpa tanah di tengah. Pancangkan pondasi di dasar sungai sebagai tumpuan, tinggi puncaknya bebas. Pengguna: truk.',
       leftX: 100, rightX: 900, leftY: 400, rightY: 400, waterY: 580, maxLen: 160,
       traffic: { type: 'truck', count: 1, gap: 100 },
-      towers: true, towerY: 300,
+      towers: true,
     },
     {
-      id: 19, from: 'surabaya', to: 'madura', title: 'Selat Madura',
-      story: 'Selat lebar dengan perahu bertiang tinggi di tengahnya. Jalan harus naik melewati perahu: bangun menara di kedua sisinya. Banyak mobil melintas.',
+      id: 21, from: 'surabaya', to: 'madura', title: 'Selat Madura',
+      story: 'Selat lebar dengan perahu bertiang tinggi di tengahnya. Jalan harus naik melewati perahu: pancangkan pondasi di kedua sisinya. Banyak mobil melintas.',
       leftX: 80, rightX: 920, leftY: 400, rightY: 400, waterY: 590, maxLen: 160,
       traffic: { type: 'car', count: 3, gap: 90 },
-      towers: true, towerY: 300,
+      towers: true,
       boat: { x1: 440, x2: 560, y: 345 },
     },
   ];

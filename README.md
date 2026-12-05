@@ -6,12 +6,12 @@ desa, kota, gunung, sampai pulau seberang, satu jembatan demi satu jembatan.
 ## Cara main
 Buka `index.html` di browser. Tidak perlu install apa pun.
 
-1. Perusahaan mulai dengan modal **Rp 100 jt**. Klik proyek jembatan mana saja di peta (urutan bebas). Ada 19 proyek yang menghubungkan 17 kota di Jawa.
+1. Perusahaan mulai dengan modal **Rp 100 jt**. Klik proyek jembatan mana saja di peta (urutan bebas). Ada 21 proyek yang menghubungkan 18 kota di Jawa.
 2. Seret dari titik tumpu (kotak) atau simpul mana pun untuk menarik batang.
    - **Jalan**: dilintasi kendaraan.
    - **Kayu**: murah, lemah.
    - **Baja**: mahal, kuat.
-   - **Tiang** (hanya di proyek tertentu): menara tumpuan di sungai, biaya sesuai tinggi.
+   - **Pondasi** (mulai proyek Merapi - Boyolali): tiang pancang di dasar sungai, klik satu titik untuk menentukan posisi dan tinggi puncaknya (biaya tetap).
 3. Tekan **Uji** dan pilih kendaraan uji (modal awal: 1 motor; mobil, truk, dan "banyak" bisa dibeli). Uji hanya percobaan. Jika lolos, tekan **Kirimkan**: jembatan diuji diam-diam dengan pengguna sebenarnya. Berhasil = dapat hadiah; gagal = biaya tetap terpotong, proyek tetap terbuka.
 4. Setelah berhasil, biaya jembatan dipotong dari kas dan **hadiah** proyek ditambahkan. Proyek berat butuh kas besar, jadi kumpulkan modal dulu dari proyek yang lebih mudah. Hemat biaya berarti laba lebih besar.
 

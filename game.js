@@ -6,7 +6,7 @@
   const CITIES = BridgeLevels.CITIES, LEVELS = BridgeLevels.LEVELS, START_CASH = BridgeLevels.START_CASH;
 
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height, GRID = 20, SAVE_KEY = 'nusa-bridge-save-v4';
+  const W = cv.width, H = cv.height, GRID = 20, SAVE_KEY = 'nusa-bridge-save-v5';
   const $ = function (id) { return document.getElementById(id); };
   const bar = $('bar'), help = $('help'), overlay = $('overlay'), card = $('card');
 
@@ -139,7 +139,7 @@
     drag = null; history = [];
     bar.hidden = false; help.hidden = false; overlay.hidden = true;
     $('btnTower').hidden = !l.towers;
-    help.innerHTML = HELP_BASE + (l.towers ? ' <b>Tiang</b>: klik posisi di sungai untuk membangun menara (tinggi tetap, dasarnya menancap ke tanah). Jalan bisa naik ke puncak menara. Pakai Hapus untuk membongkar tiang yang tidak ditempeli batang.' : '') +
+    help.innerHTML = HELP_BASE + (l.towers ? ' <b>Pondasi</b>: klik satu titik (posisi dan tinggi puncak) untuk memancang tiang ke dasar sungai. Tiga titik di puncaknya menjadi tumpuan batang. Pakai Hapus untuk membongkar pondasi yang tidak ditempeli batang.' : '') +
                      (l.boat ? ' Perahu di tengah: tidak boleh ada simpul atau batang di area merah.' : '');
     setTool('road'); setView('bangun');
     refreshBar();
@@ -332,11 +332,13 @@
   }
 
   // Tiang boleh dibangun di sini? Mengembalikan teks alasan jika tidak.
-  function towerProblem(x) {
-    if (x < level.leftX + 80 || x > level.rightX - 80) return 'Tiang terlalu dekat tebing.';
-    if (level.boat && x > level.boat.x1 - 60 && x < level.boat.x2 + 60) return 'Tiang terlalu dekat perahu.';
+  function towerProblem(x, y) {
+    if (y < 200 || y > level.waterY - 60) return 'Tinggi pondasi di luar batas.';
+    for (const o of [-40, 0, 40]) if (nodeAt({ x: x + o, y: y }, 14) >= 0) return 'Ada simpul di posisi itu.';
+    if (x < level.leftX + 80 || x > level.rightX - 80) return 'Pondasi terlalu dekat tebing.';
+    if (level.boat && x > level.boat.x1 - 60 && x < level.boat.x2 + 60) return 'Pondasi terlalu dekat perahu.';
     for (const px of (level.pillars || [])) if (Math.abs(x - px) < 120) return 'Terlalu dekat tanah di tengah.';
-    for (const t of world.towers) if (Math.abs(x - t.x) < 120) return 'Terlalu dekat tiang lain.';
+    for (const t of world.towers) if (Math.abs(x - t.x) < 120) return 'Terlalu dekat pondasi lain.';
     return '';
   }
 
@@ -360,7 +362,7 @@
     if (!world || world.state !== 'build' || !overlay.hidden) return;
     cv.setPointerCapture(e.pointerId);
     if (tool === 'tower') {
-      const tx = snap(p.x), ty = level.towerY, why = towerProblem(tx);
+      const tx = snap(p.x), ty = snap(p.y), why = towerProblem(tx, ty);
       if (why) { showToast(why); return; }
       if (!canAfford(world.towerCost(ty))) { showToast('Kas tidak cukup.'); return; }
       pushHistory(); world.addTower(tx, ty); addSpent(world.towerCost(ty)); refreshBar();
@@ -373,7 +375,7 @@
       if (bi >= 0) { pushHistory(); world.removeBeam(bi); refreshBar(); return; }
       const ti = towerAt(p);
       if (ti >= 0) {
-        if (world.towerInUse(world.towers[ti])) showToast('Lepas dulu batang yang menempel di tiang.');
+        if (world.towerInUse(world.towers[ti])) showToast('Lepas dulu batang yang menempel di pondasi.');
         else { pushHistory(); world.removeTower(ti); refreshBar(); }
       }
       return;
@@ -544,7 +546,7 @@
       ctx.fillStyle = '#5fae4f'; ctx.fillRect(px - 50, lv.pillarY - 6, 100, 10);
     });
 
-    // tiang/menara buatan pemain
+    // pondasi (tiang pancang) buatan pemain
     world.towers.forEach(function (t) {
       ctx.fillStyle = '#8f9aa6'; ctx.fillRect(t.x - 16, t.topY, 32, H - t.topY);
       ctx.fillStyle = '#6d7885';
@@ -599,7 +601,7 @@
 
     // pratinjau tiang
     if (tool === 'tower' && world.state === 'build' && !drag) {
-      const tx = snap(hover.x), ty = level.towerY, why = towerProblem(tx);
+      const tx = snap(hover.x), ty = snap(hover.y), why = towerProblem(tx, ty);
       const price = world.towerCost(ty), bad = !!why || !canAfford(price);
       if (tx > lv.leftX && tx < lv.rightX) {
         ctx.fillStyle = bad ? 'rgba(226,87,76,.35)' : 'rgba(110,120,135,.45)';
