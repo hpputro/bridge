@@ -34,8 +34,8 @@
     } catch (e) { /* abaikan */ }
     return { cash: START_CASH, done: {}, fleet: newFleet(), designs: {} };
   }
-  // Armada uji: true = sudah dibeli. Motor gratis di awal.
-  function newFleet() { return { motor: true }; }
+  // Armada uji: true = sudah dibeli. Sepeda gratis di awal.
+  function newFleet() { return { bike: true }; }
   const FLEET_PRICE = { bike: 5, motor: 10, car: 30, van: 50, bus: 80, truck: 100, tanker: 150, excavator: 200 };
   function persist() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* abaikan */ }

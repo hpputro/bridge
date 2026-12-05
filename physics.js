@@ -262,12 +262,12 @@
 
   // Munculkan kendaraan baru bila pendahulunya sudah maju 2x panjangnya.
   P.spawn = function () {
-    const W = 1000;
+    const lv = this.level;
     for (const s of this.streams) {
       if (s.once && !s.queue.length) continue;
       if (s.last && Math.abs(s.last.x - s.last.x0) < 2 * VEHICLES[s.last.type].len) continue;
       const type = s.once ? s.queue.shift() : s.type, vt = VEHICLES[type];
-      const x0 = s.dir > 0 ? 10 : W - 10;
+      const x0 = s.dir > 0 ? lv.leftX - 40 : lv.rightX + 40; // jarak awal = jarak garis finis dari tebing seberang (40 px)
       const veh = { type: type, idx: this.vehicles.length, dir: s.dir, x: x0, x0: x0, y: s.dir > 0 ? this.leftY : this.rightY,
                     vy: 0, falling: false, stalled: 0, passed: false, weight: vt.weight, speed: vt.speed, len: vt.len };
       this.vehicles.push(veh);
