@@ -61,27 +61,27 @@
     },
     {
       id: 2, from: 'desa', to: 'cangkringan', title: 'Parit Cangkringan',
-      story: 'Parit kecil menuju Cangkringan. Pengguna: motor.',
+      story: 'Parit kecil menuju Cangkringan. Pengguna: sepeda.',
       leftX: 420, rightX: 580, leftY: 300, rightY: 300, waterY: 460, wallCount: 1, maxLen: 140,
-      user: 'motor',
+      user: 'bike',
     },
     {
       id: 3, from: 'desa', to: 'piyungan', title: 'Sungai Piyungan',
-      story: 'Sungai kecil menuju Piyungan, tebing kanan sedikit lebih tinggi. Pengguna: motor.',
+      story: 'Sungai kecil menuju Piyungan, tebing kanan sedikit lebih tinggi. Pengguna: sepeda.',
       leftX: 380, rightX: 620, leftY: 300, rightY: 280, waterY: 560, maxLen: 140,
-      user: 'motor',
+      user: 'bike',
     },
     {
       id: 4, from: 'piyungan', to: 'pathuk', title: 'Tanjakan Pathuk',
-      story: 'Jalan menanjak menuju Bukit Pathuk. Pengguna: motor.',
+      story: 'Jalan menanjak menuju Bukit Pathuk. Pengguna: sepeda.',
       leftX: 340, rightX: 660, leftY: 300, rightY: 260, waterY: 560, maxLen: 140,
-      user: 'motor',
+      user: 'bike',
     },
     {
       id: 5, from: 'desa', to: 'depok', title: 'Sungai Kecil I',
-      story: 'Sungai kecil antara desa dan Depok. Pengguna: motor.',
+      story: 'Sungai kecil antara desa dan Depok. Pengguna: sepeda.',
       leftX: 380, rightX: 620, leftY: 300, rightY: 300, waterY: 460, wallCount: 1, maxLen: 140,
-      user: 'motor',
+      user: 'bike',
     },
     {
       id: 6, from: 'cangkringan', to: 'merapi', title: 'Lereng Cangkringan',
@@ -91,9 +91,9 @@
     },
     {
       id: 7, from: 'depok', to: 'yogya', title: 'Sungai Kecil II',
-      story: 'Sungai kecil menuju pusat kota Yogyakarta. Pengguna: mobil.',
+      story: 'Sungai kecil menuju pusat kota Yogyakarta. Pengguna: sepeda.',
       leftX: 340, rightX: 660, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
-      user: 'car',
+      user: 'bike',
     },
     {
       id: 8, from: 'yogya', to: 'piyungan', title: 'Jurang Kecil',
@@ -122,9 +122,9 @@
     },
     {
       id: 12, from: 'merapi', to: 'temanggung', title: 'Jurang Lebar',
-      story: 'Jurang lebar dengan lembah di tengah yang bisa jadi tumpuan. Pengguna: bis.',
+      story: 'Jurang lebar dengan lembah di tengah yang bisa jadi tumpuan. Pengguna: truk.',
       leftX: 200, rightX: 800, leftY: 280, rightY: 280, waterY: 580, maxLen: 150,
-      user: 'bus',
+      user: 'truck',
       pillars: [500],
     },
     {
@@ -136,9 +136,9 @@
     },
     {
       id: 14, from: 'temanggung', to: 'ungaran', title: 'Turunan Tajam',
-      story: 'Jurang kecil dengan turunan yang sangat tajam. Pengguna: van.',
+      story: 'Jurang kecil dengan turunan yang sangat tajam. Pengguna: bis.',
       leftX: 340, rightX: 660, leftY: 220, rightY: 370, waterY: 560, maxLen: 140,
-      user: 'van',
+      user: 'bus',
     },
     {
       id: 15, from: 'ungaran', to: 'semarang', title: 'Sungai Padat',
@@ -149,9 +149,9 @@
     },
     {
       id: 16, from: 'boyolali', to: 'semarang', title: 'Turunan Boyolali',
-      story: 'Turunan yang tajam dan lebih lebar. Pondasi di tengah bisa membantu. Pengguna: mobil.',
+      story: 'Turunan yang tajam dan lebih lebar. Pondasi di tengah bisa membantu. Pengguna: motor.',
       leftX: 280, rightX: 720, leftY: 220, rightY: 370, waterY: 560, maxLen: 140,
-      user: 'car',
+      user: 'motor',
       towers: true,
     },
     {
@@ -192,8 +192,8 @@
     },
   ];
 
-  // Hadiah: 75 untuk level 1, kenaikan tiap level +10, +15, +20, ... (bertambah 5).
-  LEVELS.forEach(function (l, i) { l.reward = 75 + 10 * i + 5 * i * (i - 1) / 2; });
+  // Hadiah: 50 untuk level 1, kenaikan tiap level +10, +15, +20, ... (bertambah 5).
+  LEVELS.forEach(function (l, i) { l.reward = 50 + 10 * i + 5 * i * (i - 1) / 2; });
 
   // Lengkapi data turunan: tumpuan dinding dan tanah/pilar.
   LEVELS.forEach(function (l) {
