@@ -340,6 +340,28 @@
     return Math.abs(x - A.x) >= Math.abs(y - A.y) ? { x: x, y: A.y } : { x: A.x, y: y };
   }
 
+  // Beton satu kesatuan: dua beton lurus (searah) yang bertemu di satu simpul digabung jadi satu balok,
+  // karena engsel beton hanya di ujung. Simpul tengahnya boleh tetap ada bila tumpu tetap (tebing).
+  function mergeConcrete(k) {
+    const n = world.nodes[k];
+    if (!n || n.ground) return;
+    const mine = [];
+    world.beams.forEach(function (m, i) { if (m.a === k || m.b === k) mine.push(i); });
+    const cb = mine.filter(function (i) { return world.beams[i].mat === 'concrete'; });
+    if (cb.length !== 2) return;
+    if (!n.fixed && mine.length !== 2) return;
+    const o = cb.map(function (i) { const m = world.beams[i]; return m.a === k ? m.b : m.a; });
+    const P = world.nodes[o[0]], Q = world.nodes[o[1]];
+    const sameX = P.x === n.x && Q.x === n.x && (P.y - n.y) * (Q.y - n.y) < 0;
+    const sameY = P.y === n.y && Q.y === n.y && (P.x - n.x) * (Q.x - n.x) < 0;
+    if (!sameX && !sameY) return;
+    if (world.findBeam(o[0], o[1]) >= 0) return;
+    world.addBeam(o[0], o[1], 'concrete');
+    cb.sort(function (a, b) { return b - a; }).forEach(function (i) { world.beams.splice(i, 1); });
+    world.calcValid = false;
+    if (!n.fixed) world.removeNode(k);
+  }
+
   function blocked(x, y) {
     if (y < 60 || y > level.waterY - 30) return true;
     // di luar jurang tidak boleh; tepat di garis tebing hanya boleh di atas permukaan tanah (batang tegak lurus ke atas)
@@ -447,6 +469,7 @@
     if (src < 0) src = world.addNode(gx, gy, true, true);
     if (to < 0) to = world.addNode(tx, ty, false);
     world.addBeam(src, to, tool);
+    if (tool === 'concrete') mergeConcrete(to), mergeConcrete(src);
     addSpent(price);
     refreshBar();
   });
