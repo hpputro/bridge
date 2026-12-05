@@ -47,7 +47,7 @@
   ];
 
   // Modal awal perusahaan (juta rupiah).
-  const START_CASH = 100;
+  const START_CASH = 150;
 
   // user: jenis kendaraan Pengguna (bike/motor/car/van/bus/truck/tanker/excavator); saat Kirim muncul terus-menerus dari kiri dan kanan.
   // leftY/rightY = tinggi tebing kiri/kanan. towers = pemain boleh memancang pondasi (tiang) di sungai, tinggi bebas.
@@ -79,9 +79,9 @@
     },
     {
       id: 5, from: 'desa', to: 'depok', title: 'Sungai Kecil I',
-      story: 'Sungai kecil antara desa dan Depok. Pengguna: sepeda.',
+      story: 'Sungai kecil antara desa dan Depok. Pengguna: motor.',
       leftX: 380, rightX: 620, leftY: 300, rightY: 300, waterY: 460, wallCount: 1, maxLen: 140,
-      user: 'bike',
+      user: 'motor',
     },
     {
       id: 6, from: 'cangkringan', to: 'merapi', title: 'Lereng Cangkringan',
@@ -91,9 +91,9 @@
     },
     {
       id: 7, from: 'depok', to: 'yogya', title: 'Sungai Kecil II',
-      story: 'Sungai kecil menuju pusat kota Yogyakarta. Pengguna: sepeda.',
+      story: 'Sungai kecil menuju pusat kota Yogyakarta. Pengguna: motor.',
       leftX: 340, rightX: 660, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
-      user: 'bike',
+      user: 'motor',
     },
     {
       id: 8, from: 'yogya', to: 'piyungan', title: 'Jurang Kecil',
@@ -177,16 +177,16 @@
     },
     {
       id: 20, from: 'surabaya', to: 'sidoarjo', title: 'Sungai Tanpa Tumpuan',
-      story: 'Sungai sangat lebar tanpa tanah di tengah. Pancangkan pondasi di dasar sungai sebagai tumpuan, tinggi puncaknya bebas. Pengguna: mobil.',
+      story: 'Sungai sangat lebar tanpa tanah di tengah. Pancangkan pondasi di dasar sungai sebagai tumpuan, tinggi puncaknya bebas. Pengguna: bis.',
       leftX: 100, rightX: 900, leftY: 400, rightY: 400, waterY: 580, maxLen: 160,
-      user: 'car',
+      user: 'bus',
       towers: true,
     },
     {
       id: 21, from: 'surabaya', to: 'madura', title: 'Selat Madura',
-      story: 'Selat lebar dengan perahu bertiang tinggi di tengahnya. Jalan harus naik melewati perahu: pancangkan pondasi di kedua sisinya. Pengguna: van.',
+      story: 'Selat lebar dengan perahu bertiang tinggi di tengahnya. Jalan harus naik melewati perahu: pancangkan pondasi di kedua sisinya. Pengguna: tangki.',
       leftX: 80, rightX: 920, leftY: 400, rightY: 400, waterY: 590, maxLen: 160,
-      user: 'van',
+      user: 'tanker',
       towers: true,
       boat: { x1: 440, x2: 560, y: 345 },
     },
