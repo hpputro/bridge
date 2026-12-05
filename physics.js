@@ -6,7 +6,7 @@
   // strength = gaya aksial maksimum sebelum patah, k = kekakuan, cost = harga per 20px.
   const MATERIALS = {
     // lc = panjang kritis (px): batang yang DITEKAN dan lebih panjang dari ini menekuk, kekuatannya turun (lc/panjang)^2.
-    road:  { name: 'Jalan', cost: 2.0, strength: 12000, k: 9000,  lc: 120, color: '#c9a66b', road: true },
+    road:  { name: 'Jalan', cost: 2.0, strength: 12000, k: 9000,  lc: 120, color: '#3f5f8a', road: true },
     wood:  { name: 'Kayu',  cost: 1.0, strength: 9000,  k: 7000,  lc: 90,  color: '#a0703c', road: false },
     steel: { name: 'Baja',  cost: 4.0, strength: 36000, k: 20000, lc: 160, color: '#7d8da1', road: false },
     // Beton: sangat kuat ditekan (comp), lemah ditarik (strength), berat (weight = beban per 20 px, dibagi ke kedua ujung).
@@ -125,6 +125,7 @@
   P.surfaceAt = function (x) {
     if (x < this.level.leftX) return this.leftY;
     if (x > this.level.rightX) return this.rightY;
+    for (const px of (this.level.softPillars || [])) if (Math.abs(x - px) <= 40) return this.level.pillarY;
     return null;
   };
   // panjang bagian batang tegak yang berada di dalam tanah

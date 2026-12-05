@@ -115,8 +115,9 @@
     },
     {
       id: 11, from: 'kalasan', to: 'solo', title: 'Sungai Sedang I',
-      story: 'Sungai sedang menuju Solo. Pengguna: mobil.',
+      story: 'Sungai sedang menuju Solo. Gundukan tanah di tengah tanpa jangkar: tanam Beton di atasnya. Pengguna: mobil.',
       leftX: 280, rightX: 720, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
+      softPillars: [500],
       user: 'car',
     },
     {
@@ -141,8 +142,9 @@
     },
     {
       id: 15, from: 'ungaran', to: 'semarang', title: 'Sungai Padat',
-      story: 'Sungai sedang. Pengguna: van.',
+      story: 'Sungai sedang. Gundukan tanah di tengah tanpa jangkar: tanam Beton di atasnya. Pengguna: van.',
       leftX: 280, rightX: 720, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
+      softPillars: [500],
       user: 'van',
     },
     {
@@ -154,8 +156,9 @@
     },
     {
       id: 17, from: 'solo', to: 'madiun', title: 'Sungai Sedang II',
-      story: 'Sungai sedang menuju Madiun. Pengguna: van.',
+      story: 'Sungai sedang menuju Madiun. Gundukan tanah di tengah tanpa jangkar: tanam Beton di atasnya. Pengguna: van.',
       leftX: 280, rightX: 720, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
+      softPillars: [500],
       user: 'van',
     },
     {
@@ -198,6 +201,8 @@
     l.pillarY = 420;
     l.anchors = walls(l.leftX, l.rightX, l.leftY, l.rightY, l.waterY, l.wallCount)
       .concat(pillars(l.pillars || [], l.pillarY));
+    // gundukan tanah tanpa jangkar (softPillars) digambar seperti pillars, tapi tanpa titik tumpu: hanya bisa ditanami Beton
+    l.mounds = (l.pillars || []).concat(l.softPillars || []);
   });
 
   const api = { CITIES: CITIES, LEVELS: LEVELS, START_CASH: START_CASH };

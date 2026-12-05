@@ -134,8 +134,8 @@
     world = worlds[l.id]; world.free = isDone(l); world.reset();
     drag = null; history = [];
     bar.hidden = false; help.hidden = false; overlay.hidden = true;
-    $('btnTower').hidden = !l.towers;
-    help.innerHTML = HELP_BASE + (l.towers ? ' <b>Pondasi</b>: klik satu titik (posisi dan tinggi puncak) untuk memancang tiang ke dasar sungai. Tiga titik di puncaknya menjadi tumpuan batang. Pakai Hapus untuk membongkar pondasi yang tidak ditempeli batang.' : '') +
+    $('btnTower').hidden = false;
+    help.innerHTML = HELP_BASE + (true ? ' <b>Pondasi</b>: klik satu titik (posisi dan tinggi puncak) untuk memancang tiang ke dasar sungai. Tiga titik di puncaknya menjadi tumpuan batang. Pakai Hapus untuk membongkar pondasi yang tidak ditempeli batang.' : '') +
                      (l.boat ? ' Perahu di tengah: tidak boleh ada simpul atau batang di area merah.' : '');
     setTool('road'); setView('bangun');
     refreshBar();
@@ -153,12 +153,21 @@
     b.onclick = function () { setTool(b.dataset.tool); };
   });
 
+  let budgetText = '', budgetOver = false;
+  function drawBudget() {
+    if (!budgetText) return;
+    ctx.save(); ctx.font = '600 15px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(budgetText).width + 24;
+    ctx.fillStyle = 'rgba(16,32,44,.82)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(W - 14 - w, 12, w, 30, 8); else ctx.rect(W - 14 - w, 12, w, 30); ctx.fill();
+    ctx.fillStyle = budgetOver ? '#ff7b6b' : '#fff'; ctx.fillText(budgetText, W - 26, 28);
+    ctx.restore();
+  }
+
   function refreshBar() {
     if (!world) return;
     updateStatus();
-    const el = $('budget');
-    el.textContent = world.free ? 'Perkiraan Biaya: ' + rp(Math.ceil(world.cost())) : 'Terpakai ' + rp(Math.ceil(world.spent)) + ' · Sisa kas ' + rp(Math.floor(avail()));
-    el.classList.toggle('over', avail() < 5);
+    budgetText = world.free ? 'Perkiraan Biaya: ' + rp(Math.ceil(world.cost())) : 'Terpakai ' + rp(Math.ceil(world.spent)) + ' · Sisa kas ' + rp(Math.floor(avail()));
+    budgetOver = avail() < 5;
     const testing = world.state === 'test';
     $('btnTest').textContent = world.state === 'build' ? '▶ Uji' : '↺ Perbaiki';
     $('btnCalc').hidden = $('btnBuild').hidden = world.state !== 'build';
@@ -336,13 +345,14 @@
     const D = BridgePhysics.PLANT.maxDist;
     if (x < level.leftX && x >= Math.max(20, level.leftX - D)) return { y: world.leftY, side: 'L' };
     if (x > level.rightX && x <= Math.min(W - 20, level.rightX + D)) return { y: world.rightY, side: 'R' };
+    for (const px of (level.softPillars || [])) if (Math.abs(x - px) <= 40 && x > level.leftX && x < level.rightX) return { y: level.pillarY, side: 'M' + px };
     return null;
   }
   function groundCount(side) {
     // jumlah tiang tanam = simpul tanah yang terkubur
     return world.nodes.filter(function (n) {
-      const s = world.surfaceAt(n.x);
-      return n.ground && s !== null && n.y > s && (side === 'L' ? n.x < level.leftX : n.x > level.rightX);
+      const s = world.surfaceAt(n.x), ls = landSide(n.x);
+      return n.ground && s !== null && n.y > s && ls && ls.side === side;
     }).length;
   }
   // Menanam: beton ditarik lurus ke BAWAH dari titik di permukaan tanah (di darat).
@@ -393,8 +403,8 @@
     }
     if (x === level.leftX && y >= world.leftY) return true;
     if (x === level.rightX && y >= world.rightY) return true;
-    for (const px of (level.pillars || [])) {
-      if (Math.abs(x - px) <= 60 && y >= level.pillarY - 20) return true;
+    for (const px of (level.mounds || level.pillars || [])) {
+      if (Math.abs(x - px) <= 60 && y >= level.pillarY - ((level.softPillars || []).indexOf(px) >= 0 ? 0 : 20)) return true;
     }
     for (const t of world.towers) {
       if (Math.abs(x - t.x) <= 60 && y >= t.topY - 20) return true;
@@ -408,7 +418,7 @@
     for (const o of [-40, 0, 40]) if (nodeAt({ x: x + o, y: y }, 14) >= 0) return 'Ada simpul di posisi itu.';
     if (x < level.leftX + 80 || x > level.rightX - 80) return 'Pondasi terlalu dekat tebing.';
     if (level.boat && x > level.boat.x1 - 60 && x < level.boat.x2 + 60) return 'Pondasi terlalu dekat perahu.';
-    for (const px of (level.pillars || [])) if (Math.abs(x - px) < 120) return 'Terlalu dekat tanah di tengah.';
+    for (const px of (level.mounds || level.pillars || [])) if (Math.abs(x - px) < 120) return 'Terlalu dekat tanah di tengah.';
     for (const t of world.towers) if (Math.abs(x - t.x) < 120) return 'Terlalu dekat pondasi lain.';
     return '';
   }
@@ -624,7 +634,7 @@
     ctx.fillRect(lv.rightX, lv.rightY - 6, W - lv.rightX, 12);
 
     // pilar
-    (lv.pillars || []).forEach(function (px) {
+    (lv.mounds || lv.pillars || []).forEach(function (px) {
       ctx.fillStyle = '#7a6a58';
       ctx.fillRect(px - 50, lv.pillarY, 100, H - lv.pillarY);
       ctx.fillStyle = '#5fae4f'; ctx.fillRect(px - 50, lv.pillarY - 6, 100, 10);
@@ -662,6 +672,7 @@
       ctx.fillStyle = '#f2b44b';
       for (let x = lv.leftX - GRID; x >= Math.max(20, lv.leftX - D); x -= GRID) ctx.fillRect(x - 3, world.leftY - 3, 6, 6);
       for (let x = lv.rightX + GRID; x <= Math.min(W - 20, lv.rightX + D); x += GRID) ctx.fillRect(x - 3, world.rightY - 3, 6, 6);
+      (lv.softPillars || []).forEach(function (px) { for (let x = px - 40; x <= px + 40; x += GRID) ctx.fillRect(x - 3, lv.pillarY - 3, 6, 6); });
     }
 
     // batang
@@ -672,12 +683,12 @@
         line(A, B); ctx.setLineDash([]); return;
       }
       ctx.lineCap = 'round';
-      ctx.lineWidth = m.mat === 'road' ? 8 : m.mat === 'wood' ? 5 : m.mat === 'wire' ? 2.5 : m.mat === 'concrete' ? 7 : 4;
+      ctx.lineWidth = m.mat === 'road' ? 8 : m.mat === 'wood' ? 5 : m.mat === 'wire' ? 2.5 : m.mat === 'concrete' ? 12 : 4;
       const showCalc = world.state === 'build' && world.calcValid && m.calc;
       ctx.strokeStyle = showCalc ? stressColor(m.calc.ratio) : world.state === 'build' ? mat.color : stressColor(m.stress);
       if (A.x === B.x && world.surfaceAt(A.x) !== null && Math.max(A.y, B.y) > world.surfaceAt(A.x)) { // bagian di dalam tanah
         const s = world.surfaceAt(A.x);
-        ctx.save(); ctx.strokeStyle = 'rgba(70,74,80,.85)'; ctx.lineWidth = 11;
+        ctx.save(); ctx.strokeStyle = 'rgba(70,74,80,.85)'; ctx.lineWidth = 16;
         line({ x: A.x, y: Math.max(s, Math.min(A.y, B.y)) }, { x: A.x, y: Math.max(A.y, B.y) }); ctx.restore();
       }
       line(A, B);
@@ -787,6 +798,7 @@
     ctx.fillText(cityById(lv.from).name + ' → ' + cityById(lv.to).name + (lv.wind ? '  ·  berangin' : ''), 22, 27);
     ctx.textBaseline = 'alphabetic';
 
+    drawBudget();
     if (toast && clock < toast.until) {
       ctx.fillStyle = 'rgba(10,20,30,.85)';
       const w = ctx.measureText(toast.text).width + 28;
