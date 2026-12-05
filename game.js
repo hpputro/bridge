@@ -583,7 +583,7 @@
         line(A, B); ctx.setLineDash([]); return;
       }
       ctx.lineCap = 'round';
-      ctx.lineWidth = m.mat === 'road' ? 8 : m.mat === 'wood' ? 5 : m.mat === 'wire' ? 2.5 : 4;
+      ctx.lineWidth = m.mat === 'road' ? 8 : m.mat === 'wood' ? 5 : m.mat === 'wire' ? 2.5 : m.mat === 'concrete' ? 7 : 4;
       const showCalc = world.state === 'build' && world.calcValid && m.calc;
       ctx.strokeStyle = showCalc ? stressColor(m.calc.ratio) : world.state === 'build' ? mat.color : stressColor(m.stress);
       line(A, B);

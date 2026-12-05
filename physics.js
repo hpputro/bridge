@@ -9,6 +9,8 @@
     road:  { name: 'Jalan', cost: 2.0, strength: 12000, k: 9000,  lc: 120, color: '#c9a66b', road: true },
     wood:  { name: 'Kayu',  cost: 1.0, strength: 9000,  k: 7000,  lc: 90,  color: '#a0703c', road: false },
     steel: { name: 'Baja',  cost: 4.0, strength: 36000, k: 20000, lc: 160, color: '#7d8da1', road: false },
+    // Beton: sangat kuat ditekan (comp), lemah ditarik (strength), berat (weight = beban per 20 px, dibagi ke kedua ujung).
+    concrete: { name: 'Beton', cost: 3.0, strength: 6000, comp: 42000, k: 30000, lc: 200, weight: 0.06, color: '#a3a8ae', road: false },
     // Kawat hanya menahan tarik: saat ditekan ia mengendur (tidak menahan apa pun) dan tidak menekuk.
     wire:  { name: 'Kawat', cost: 2.0, strength: 24000, k: 15000, color: '#3b3f46', road: false, tensionOnly: true },
   };
@@ -292,6 +294,14 @@
       if (this.vehicles.every(function (v) { return v.passed; })) { this.state = 'win'; return; }
     }
 
+    // berat sendiri batang berat (beton)
+    for (const m of this.beams) {
+      const mt = MATERIALS[m.mat];
+      if (m.broken || !mt.weight) continue;
+      const w = mt.weight * m.rest / 20 / 2;
+      load[m.a] += w; load[m.b] += w;
+    }
+
     // ---- fisika simpul ----
     // gravitasi naik perlahan di awal uji agar tidak terjadi hentakan
     const ramp = Math.min(1, this.time / 1.0), gEff = G * (ramp * ramp * (3 - 2 * ramp));
@@ -333,7 +343,7 @@
       const mat = MATERIALS[m.mat];
       const force = Math.abs(m.lambda) / hh;
       const comp = m.lambda > 0;
-      let cap = mat.strength;
+      let cap = comp && mat.comp ? mat.comp : mat.strength;
       if (comp && mat.lc && m.rest > mat.lc) cap *= (mat.lc / m.rest) * (mat.lc / m.rest); // tekuk
       const s = force / cap;
       m.stress = m.stress * 0.5 + s * 0.5; // haluskan getaran
