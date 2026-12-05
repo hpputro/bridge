@@ -440,7 +440,7 @@
     if (len > level.maxLen) { showToast('Batang terlalu panjang (maks ' + level.maxLen + ').'); return; }
     if (to >= 0 && from >= 0 && world.findBeam(from, to) >= 0) { showToast('Batang itu sudah ada.'); return; }
     if (world.segHitsBoat(A.x, A.y, bx, by)) { showToast('Terhalang perahu.'); return; }
-    const price = Math.round(len / 20 * MATERIALS[tool].cost * 10) / 10;
+    const price = Math.round((len / 20 * MATERIALS[tool].cost + (from < 0 ? world.plantFee(len) : 0)) * 10) / 10;
     if (!canAfford(price)) { showToast('Kas tidak cukup.'); return; }
     pushHistory();
     let src = from;
@@ -669,7 +669,7 @@
       }
       const len = Math.hypot(tx - A.x, ty - A.y);
       const badAxis = (tool === 'concrete' && tx !== A.x && ty !== A.y) || (drag.from < 0 && (ni >= 0 || tx !== A.x || ty >= A.y));
-      const price = Math.round(len / 20 * MATERIALS[tool].cost * 10) / 10;
+      const price = Math.round((len / 20 * MATERIALS[tool].cost + (drag.from < 0 ? world.plantFee(len) : 0)) * 10) / 10;
       const bad = badAxis || len > lv.maxLen || !canAfford(price) || (ni < 0 && blocked(tx, ty)) || world.segHitsBoat(A.x, A.y, tx, ty);
       ctx.strokeStyle = bad ? '#e2574c' : 'rgba(30,40,50,.75)';
       ctx.lineWidth = 3; ctx.setLineDash([8, 6]); line(A, { x: tx, y: ty }); ctx.setLineDash([]);

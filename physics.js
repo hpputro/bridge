@@ -26,7 +26,7 @@
   const TOWER = { price: 100, bottom: 600, half: 40 };
 
   // Kantilever beton tertanam: kekakuan samping k (pada tinggi 100px, turun ~1/L^3) dan gaya samping maksimum f (turun ~1/L).
-  const PLANT = { k: 8000, f: 16000, maxDist: 240, maxPerSide: 4 };
+  const PLANT = { k: 8000, f: 16000, maxDist: 240, maxPerSide: 4, depth: 0.5, mult: 3 };
 
   const T = { G: 900, SUB: 6, ITER: 8, DAMP: 0.992, LOAD: 5200, SCALE: 1 };
 
@@ -80,7 +80,7 @@
   };
 
   P.restCost = function (m) {
-    return Math.round(m.rest / 20 * MATERIALS[m.mat].cost * 10) / 10;
+    return Math.round((m.rest / 20 * MATERIALS[m.mat].cost + (m.planted ? this.plantFee(m.rest) : 0)) * 10) / 10;
   };
 
   P.addBeam = function (a, b, mat) {
@@ -102,7 +102,13 @@
     return Math.round(c * 10) / 10;
   };
 
-  P.towerCost = function () { return TOWER.price; };
+  // Beton yang ditanam ke dalam tanah (kedalaman = setengah tinggi tiang) 3x lebih mahal daripada beton di udara.
+  P.plantFee = function (len) { return Math.round(len * PLANT.depth / 20 * MATERIALS.concrete.cost * PLANT.mult * 10) / 10; };
+  // Pondasi di air: harga naik tidak linear terhadap tinggi (dasar sungai sampai puncak).
+  P.towerCost = function (topY) {
+    const h = Math.max(40, this.level.waterY - topY);
+    return Math.max(40, Math.round(TOWER.price * Math.pow(h / 200, 1.6) / 5) * 5);
+  };
 
   P.addTower = function (x, topY) {
     const ids = [-TOWER.half, 0, TOWER.half].map(function (o) { return this.addNode(x + o, topY, true); }, this);
