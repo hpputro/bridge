@@ -16,7 +16,8 @@ Buka `index.html` di browser. Tidak perlu install apa pun.
    - **Kawat** (tanpa batas panjang): hanya menahan tarik (mengendur saat ditekan), kuat dan murah. Cocok untuk penggantung.
    - Batang yang **ditekan** dan panjang akan menekuk: makin panjang makin lemah (kayu paling mudah, baja paling tahan). Pendekkan batang tekan atau perkuat.
    - **Pondasi** (mulai proyek Merapi - Boyolali): tiang pancang di dasar sungai, klik satu titik untuk menentukan posisi dan tinggi puncaknya (harga naik tidak linear: makin tinggi makin mahal, mis. tinggi 200 px = 100, 260 px = 150, 360 px = 255).
-3. Tekan **Uji** dan pilih kendaraan uji (modal awal: 1 motor; mobil, truk, dan "banyak" bisa dibeli). Uji hanya percobaan. Jika lolos, tekan **Kirimkan**: jembatan diuji diam-diam dengan pengguna sebenarnya. Berhasil = dapat hadiah; gagal = biaya terpotong dan proyek mulai dari nol lagi.
+3. Tekan **Uji**, centang kendaraan uji (modal awal: motor; lainnya dibeli: sepeda 5, motor 10, mobil 30, van 50, bis 80, truk 100, tangki 150, ekskavator 200). Masing-masing keluar 1 dari kiri sesuai urutan centang; selesai saat kendaraan terakhir sampai tebing seberang. Jika lolos, tekan **Kirimkan**: kendaraan Pengguna proyek (1 jenis) keluar terus-menerus dari kiri dan kanan (jarak 2× panjangnya antar pusat, saling menembus) sampai kendaraan pertama tiba di tebing tujuan. Berhasil = hadiah; gagal = biaya terpotong dan proyek mulai dari nol lagi.
+   Kendaraan (panjang, bobot, kecepatan): sepeda 1,8 m/0,1/60; motor 2/0,3/95; mobil 4/0,7/80; van 5/1,2/75; bis 8/2,4/65; truk 7/2/60; tangki 10/3/55; ekskavator 8/4/35.
 4. Setelah berhasil, biaya jembatan dipotong dari kas dan **hadiah** proyek ditambahkan. Proyek berat butuh kas besar, jadi kumpulkan modal dulu dari proyek yang lebih mudah. Hemat biaya berarti laba lebih besar.
 
 ## Struktur
