@@ -321,7 +321,10 @@
   // Posisi simpul baru tidak boleh di dalam tebing, pilar, tiang, atau perahu.
   function blocked(x, y) {
     if (y < 60 || y > level.waterY - 30) return true;
-    if (x <= level.leftX || x >= level.rightX) return true;
+    // di luar jurang tidak boleh; tepat di garis tebing hanya boleh di atas permukaan tanah (batang tegak lurus ke atas)
+    if (x < level.leftX || x > level.rightX) return true;
+    if (x === level.leftX && y >= world.leftY) return true;
+    if (x === level.rightX && y >= world.rightY) return true;
     for (const px of (level.pillars || [])) {
       if (Math.abs(x - px) <= 60 && y >= level.pillarY - 20) return true;
     }
