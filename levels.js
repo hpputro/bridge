@@ -160,9 +160,9 @@
     },
     {
       id: 18, from: 'madiun', to: 'surabaya', title: 'Sungai Lebar',
-      story: 'Sungai lebar dengan tanah di tengahnya. Rombongan truk melintas.',
+      story: 'Sungai lebar dengan tanah di tengahnya. Banyak mobil melintas.',
       leftX: 240, rightX: 760, leftY: 280, rightY: 280, waterY: 580, maxLen: 150,
-      traffic: { type: 'truck', count: 3, gap: 120 },
+      traffic: { type: 'car', count: 3, gap: 90 },
       pillars: [500],
     },
     {
