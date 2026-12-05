@@ -102,15 +102,15 @@
       user: 'car',
     },
     {
-      id: 9, from: 'depok', to: 'sleman', title: 'Sungai Kecil III',
-      story: 'Sungai kecil menuju Sleman. Pengguna: van.',
-      leftX: 340, rightX: 660, leftY: 300, rightY: 300, waterY: 400, wallCount: 0, maxLen: 140,
+      id: 9, from: 'sleman', to: 'merapi', title: 'Jurang Tanjakan',
+      story: 'Jurang kecil di lereng Merapi dengan tanjakan lebih curam. Pengguna: van.',
+      leftX: 340, rightX: 660, leftY: 330, rightY: 240, waterY: 560, maxLen: 140,
       user: 'van',
     },
     {
-      id: 10, from: 'sleman', to: 'merapi', title: 'Jurang Tanjakan',
-      story: 'Jurang kecil di lereng Merapi dengan tanjakan lebih curam. Pengguna: van.',
-      leftX: 340, rightX: 660, leftY: 330, rightY: 240, waterY: 560, maxLen: 140,
+      id: 10, from: 'depok', to: 'sleman', title: 'Sungai Kecil III',
+      story: 'Sungai kecil menuju Sleman. Pengguna: van.',
+      leftX: 340, rightX: 660, leftY: 300, rightY: 300, waterY: 400, wallCount: 0, maxLen: 140,
       user: 'van',
     },
     {
@@ -149,9 +149,9 @@
     },
     {
       id: 16, from: 'boyolali', to: 'semarang', title: 'Turunan Boyolali',
-      story: 'Turunan yang tajam dan lebih lebar. Pondasi di tengah bisa membantu. Pengguna: motor.',
+      story: 'Turunan yang tajam dan lebih lebar. Pondasi di tengah bisa membantu. Pengguna: mobil.',
       leftX: 280, rightX: 720, leftY: 220, rightY: 370, waterY: 560, maxLen: 140,
-      user: 'motor',
+      user: 'car',
       towers: true,
     },
     {
