@@ -3,8 +3,13 @@
   'use strict';
 
   // Titik tumpu di dinding jurang, di bawah tepi tebing kiri dan kanan.
-  function walls(leftX, rightX, leftY, rightY, waterY) {
+  // count (opsional) = jumlah titik tumpu di dinding tiap tebing; tanpa count: sebanyak muat di atas air.
+  function walls(leftX, rightX, leftY, rightY, waterY, count) {
     const a = [];
+    if (count !== undefined) {
+      for (let i = 1; i <= count; i++) a.push({ x: leftX, y: leftY + i * 80 }, { x: rightX, y: rightY + i * 80 });
+      return a;
+    }
     for (let i = 1; leftY + i * 80 <= waterY - 40; i++) a.push({ x: leftX, y: leftY + i * 80 });
     for (let i = 1; rightY + i * 80 <= waterY - 40; i++) a.push({ x: rightX, y: rightY + i * 80 });
     return a;
@@ -51,13 +56,13 @@
     {
       id: 1, from: 'desa', to: 'kalasan', title: 'Selokan',
       story: 'Selokan kecil menuju Kalasan. Satu ruas jalan saja sudah cukup untuk motor.',
-      leftX: 450, rightX: 550, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
+      leftX: 450, rightX: 550, leftY: 300, rightY: 300, waterY: 400, wallCount: 0, maxLen: 140,
       traffic: { type: 'motor', count: 1, gap: 60 },
     },
     {
       id: 2, from: 'desa', to: 'cangkringan', title: 'Parit Cangkringan',
       story: 'Parit kecil menuju Cangkringan. Pengguna: motor.',
-      leftX: 420, rightX: 580, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
+      leftX: 420, rightX: 580, leftY: 300, rightY: 300, waterY: 460, wallCount: 1, maxLen: 140,
       traffic: { type: 'motor', count: 1, gap: 60 },
     },
     {
@@ -75,7 +80,7 @@
     {
       id: 5, from: 'desa', to: 'depok', title: 'Sungai Kecil I',
       story: 'Sungai kecil antara desa dan Depok. Pengguna: mobil.',
-      leftX: 380, rightX: 620, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
+      leftX: 380, rightX: 620, leftY: 300, rightY: 300, waterY: 460, wallCount: 1, maxLen: 140,
       traffic: { type: 'car', count: 1, gap: 80 },
     },
     {
@@ -99,7 +104,7 @@
     {
       id: 9, from: 'depok', to: 'sleman', title: 'Sungai Kecil III',
       story: 'Sungai kecil menuju Sleman. Pengguna: truk.',
-      leftX: 340, rightX: 660, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
+      leftX: 340, rightX: 660, leftY: 300, rightY: 300, waterY: 400, wallCount: 0, maxLen: 140,
       traffic: { type: 'truck', count: 1, gap: 100 },
     },
     {
@@ -191,7 +196,7 @@
   LEVELS.forEach(function (l) {
     l.cliffY = l.leftY;
     l.pillarY = 420;
-    l.anchors = walls(l.leftX, l.rightX, l.leftY, l.rightY, l.waterY)
+    l.anchors = walls(l.leftX, l.rightX, l.leftY, l.rightY, l.waterY, l.wallCount)
       .concat(pillars(l.pillars || [], l.pillarY));
   });
 

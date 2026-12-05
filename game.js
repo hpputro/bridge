@@ -6,7 +6,7 @@
   const CITIES = BridgeLevels.CITIES, LEVELS = BridgeLevels.LEVELS, START_CASH = BridgeLevels.START_CASH;
 
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height, GRID = 20, SAVE_KEY = 'nusa-bridge-save-v5';
+  const W = cv.width, H = cv.height, GRID = 20, SAVE_KEY = 'nusa-bridge-save-v6';
   const $ = function (id) { return document.getElementById(id); };
   const bar = $('bar'), help = $('help'), overlay = $('overlay'), card = $('card');
 
