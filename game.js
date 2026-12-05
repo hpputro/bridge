@@ -630,6 +630,11 @@
       ctx.lineWidth = m.mat === 'road' ? 8 : m.mat === 'wood' ? 5 : m.mat === 'wire' ? 2.5 : m.mat === 'concrete' ? 7 : 4;
       const showCalc = world.state === 'build' && world.calcValid && m.calc;
       ctx.strokeStyle = showCalc ? stressColor(m.calc.ratio) : world.state === 'build' ? mat.color : stressColor(m.stress);
+      if (m.planted) { // bagian yang tertanam di dalam tanah (setengah tinggi)
+        const base = A.ground ? A : B, d = m.rest * BridgePhysics.PLANT.depth;
+        ctx.save(); ctx.strokeStyle = 'rgba(70,74,80,.85)'; ctx.lineWidth = 11;
+        line(base, { x: base.x, y: base.y + d }); ctx.restore();
+      }
       line(A, B);
       if (m.mat === 'road' && world.state === 'build') {
         ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.5; line(A, B);
