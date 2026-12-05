@@ -15,12 +15,18 @@
     wire:  { name: 'Kawat', cost: 2.0, strength: 24000, k: 15000, color: '#3b3f46', road: false, tensionOnly: true },
   };
 
-  // Jenis kendaraan: weight = beban relatif, speed = px/detik.
+  // Jenis kendaraan: weight = beban relatif (titik di tengah), speed = px/detik, len = panjang (px; 1 m = 10 px).
   const VEHICLES = {
-    motor: { name: 'Motor', weight: 0.3, speed: 95 },
-    car:   { name: 'Mobil', weight: 0.7, speed: 80 },
-    truck: { name: 'Truk',  weight: 1.3, speed: 70 },
+    bike:      { name: 'Sepeda',     weight: 0.1, speed: 60, len: 18 },
+    motor:     { name: 'Motor',      weight: 0.3, speed: 95, len: 20 },
+    car:       { name: 'Mobil',      weight: 0.7, speed: 80, len: 40 },
+    van:       { name: 'Van',        weight: 1.2, speed: 75, len: 50 },
+    bus:       { name: 'Bis',        weight: 2.4, speed: 65, len: 80 },
+    truck:     { name: 'Truk',       weight: 2.0, speed: 60, len: 70 },
+    tanker:    { name: 'Tangki',     weight: 3.0, speed: 55, len: 100 },
+    excavator: { name: 'Ekskavator', weight: 4.0, speed: 35, len: 80 },
   };
+  const VEHICLE_ORDER = ['bike', 'motor', 'car', 'van', 'bus', 'truck', 'tanker', 'excavator'];
 
   // Tiang/menara buatan pemain: berdiri dari dasar sungai, puncaknya 3 titik tumpu.
   const TOWER = { price: 100, bottom: 600, half: 40 };
@@ -230,24 +236,43 @@
     this.calcValid = true;
   };
 
-  P.start = function (traffic) {
+  // spec: string = kendaraan Pengguna (kirim): arus terus-menerus dari kiri & kanan;
+  //       array = daftar jenis (uji sendiri): masing-masing 1 dari kiri, berurutan.
+  P.start = function (spec) {
     this.snapshot = {
       nodes: this.nodes.map(function (n) { return { x: n.x, y: n.y }; }),
       beams: this.beams.map(function (m) { return m.broken; }),
     };
     this.nodes.forEach(function (n) { n.px = n.x; n.py = n.y; });
     this.beams.forEach(function (m) { m.broken = false; m.stress = 0; });
-    const tr = traffic || this.level.traffic, vt = VEHICLES[tr.type];
+    if (spec === undefined) spec = this.level.user;
     this.vehicles = [];
-    for (let i = 0; i < tr.count; i++) {
-      this.vehicles.push({ type: tr.type, idx: i, x: 10 - i * tr.gap, y: this.leftY, vy: 0, falling: false,
-                           stalled: 0, passed: false, weight: vt.weight, speed: vt.speed });
+    if (Array.isArray(spec)) {
+      this.streams = [{ queue: spec.slice(), dir: 1, last: null, first: null, once: true }];
+    } else {
+      this.streams = [{ type: spec, dir: 1, last: null, first: null }, { type: spec, dir: -1, last: null, first: null }];
     }
     this.time = 0;
     this.maxStress = 0;
     this.state = 'test';
     this.reason = '';
     this.firstBreak = null;
+  };
+
+  // Munculkan kendaraan baru bila pendahulunya sudah maju 2x panjangnya.
+  P.spawn = function () {
+    const W = 1000;
+    for (const s of this.streams) {
+      if (s.once && !s.queue.length) continue;
+      if (s.last && Math.abs(s.last.x - s.last.x0) < 2 * VEHICLES[s.last.type].len) continue;
+      const type = s.once ? s.queue.shift() : s.type, vt = VEHICLES[type];
+      const x0 = s.dir > 0 ? 10 : W - 10;
+      const veh = { type: type, idx: this.vehicles.length, dir: s.dir, x: x0, x0: x0, y: s.dir > 0 ? this.leftY : this.rightY,
+                    vy: 0, falling: false, stalled: 0, passed: false, weight: vt.weight, speed: vt.speed, len: vt.len };
+      this.vehicles.push(veh);
+      s.last = veh;
+      if (!s.first) s.first = veh;
+    }
   };
 
   P.reset = function () {
@@ -291,25 +316,33 @@
     // ---- kendaraan: gerak & beban pada simpul ----
     const load = new Float32Array(this.nodes.length);
     if (this.state === 'test') {
+      this.spawn();
       for (const veh of this.vehicles) {
         if (veh.passed) continue;
+        const dir = veh.dir;
+        const nearX = dir > 0 ? lv.leftX : lv.rightX, farX = dir > 0 ? lv.rightX : lv.leftX;
+        const nearY = dir > 0 ? this.leftY : this.rightY, farY = dir > 0 ? this.rightY : this.leftY;
+        const onSpan = function (x) { return x > lv.leftX && x < lv.rightX; };
         if (!veh.falling) {
           const prevX = veh.x;
           // Turun +10, naik -10 (tidak peduli kemiringan); datar = kecepatan dasar.
           let adj = 0;
-          if (veh.x >= lv.leftX && veh.x < lv.rightX) {
+          if (veh.x >= lv.leftX && veh.x <= lv.rightX) {
             const r0 = this.roadAt(veh.x);
-            if (r0 && Math.abs(r0.slope) > 0.001) adj = r0.slope > 0 ? 10 : -10;
+            if (r0 && Math.abs(r0.slope) > 0.001) adj = r0.slope * dir > 0 ? 10 : -10;
           }
-          veh.x += (veh.speed + adj) * dt;
-          if (veh.x < lv.leftX) {
-            veh.y = this.leftY;
-          } else if (veh.x >= lv.rightX) {
-            if (prevX < lv.rightX && Math.abs(veh.y - this.rightY) > 30) {
+          veh.x += dir * (veh.speed + adj) * dt;
+          const beforeNear = dir > 0 ? veh.x < lv.leftX : veh.x > lv.rightX;
+          const beyondFar = dir > 0 ? veh.x >= lv.rightX : veh.x <= lv.leftX;
+          if (beforeNear) {
+            veh.y = nearY;
+          } else if (beyondFar) {
+            const wasOn = dir > 0 ? prevX < lv.rightX : prevX > lv.leftX;
+            if (wasOn && Math.abs(veh.y - farY) > 30) {
               this.state = 'fail'; this.reason = 'Jalan tidak tersambung ke tepi tebing seberang: kendaraan tidak bisa melompat.'; return;
             }
-            veh.y = this.rightY;
-            if (veh.x >= lv.rightX + 40) veh.passed = true;
+            veh.y = farY;
+            if (Math.abs(veh.x - farX) >= 40) veh.passed = true;
           } else {
             const r = this.roadAt(veh.x);
             if (!r) {
@@ -332,8 +365,13 @@
           veh.y += veh.vy * dt;
           if (veh.y > lv.waterY) { this.state = 'fail'; this.reason = 'Kendaraan jatuh ke sungai.'; return; }
         }
+        void onSpan; void nearX;
       }
-      if (this.vehicles.every(function (v) { return v.passed; })) { this.state = 'win'; return; }
+      // menang: uji sendiri = semua kendaraan di daftar sudah sampai; kirim = kendaraan pertama dari kiri dan kanan sudah sampai
+      const done = this.streams.every(function (s) {
+        return s.once ? (!s.queue.length && this.vehicles.every(function (v) { return v.passed; })) : (s.first && s.first.passed);
+      }, this);
+      if (done) { this.state = 'win'; return; }
     }
 
     // berat sendiri batang berat (beton)
@@ -403,7 +441,7 @@
     }
   };
 
-  const api = { World: World, MATERIALS: MATERIALS, VEHICLES: VEHICLES, TOWER: TOWER, PLANT: PLANT, tune: T };
+  const api = { World: World, MATERIALS: MATERIALS, VEHICLES: VEHICLES, VEHICLE_ORDER: VEHICLE_ORDER, TOWER: TOWER, PLANT: PLANT, tune: T };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BridgePhysics = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6,7 +6,7 @@
   const CITIES = BridgeLevels.CITIES, LEVELS = BridgeLevels.LEVELS, START_CASH = BridgeLevels.START_CASH;
 
   const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height, GRID = 20, SAVE_KEY = 'nusa-bridge-save-v6';
+  const W = cv.width, H = cv.height, GRID = 20, SAVE_KEY = 'nusa-bridge-save-v8';
   const $ = function (id) { return document.getElementById(id); };
   const bar = $('bar'), help = $('help'), overlay = $('overlay'), card = $('card');
 
@@ -34,13 +34,9 @@
     } catch (e) { /* abaikan */ }
     return { cash: START_CASH, done: {}, fleet: newFleet(), designs: {} };
   }
-  // Armada uji: tingkat 0 = belum punya, 1 = satu kendaraan, 2 = banyak kendaraan.
-  function newFleet() { return { motor: 1, car: 0, truck: 0 }; }
-  const FLEET = {
-    motor: { name: 'Motor', prices: [10, 20], multi: { count: 3, gap: 70 } },
-    car:   { name: 'Mobil', prices: [30, 60], multi: { count: 3, gap: 90 } },
-    truck: { name: 'Truk',  prices: [60, 120], multi: { count: 3, gap: 120 } },
-  };
+  // Armada uji: true = sudah dibeli. Motor gratis di awal.
+  function newFleet() { return { motor: true }; }
+  const FLEET_PRICE = { bike: 5, motor: 10, car: 30, van: 50, bus: 80, truck: 100, tanker: 150, excavator: 200 };
   function persist() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* abaikan */ }
   }
@@ -187,32 +183,48 @@
 
   // ---------- pengujian & pengiriman ----------
   function chooseTest() {
-    const f = save.fleet;
-    let html = '<h2>Uji dengan apa?</h2><p>Pengujian hanya percobaan. Pengguna sebenarnya baru dicoba saat jembatan dikirimkan.</p>' +
-               '<p>Sisa kas: <b>' + rp(Math.floor(avail())) + '</b></p>';
-    const btns = [];
-    Object.keys(FLEET).forEach(function (k) {
-      const d = FLEET[k], tier = f[k], price = d.prices[tier];
-      if (tier >= 1) btns.push({ label: '1 ' + d.name, cls: 'go', fn: function () { runTest(k, 1); } });
-      if (tier >= 2) btns.push({ label: 'Banyak ' + d.name, cls: 'go', fn: function () { runTest(k, 2); } });
-      if (tier < 2) btns.push({ label: 'Beli ' + (tier ? 'Banyak ' : '') + d.name + ' (' + rp(price) + ')', fn: function () {
-        if (avail() < price) { showToast('Kas tidak cukup.'); chooseTest(); return; }
-        save.cash -= price; f[k] = tier + 1; persist(); updateStatus(); refreshBar(); chooseTest();
-      } });
+    const f = save.fleet, V = BridgePhysics.VEHICLES;
+    const order = []; // urutan centang
+    let html = '<h2>Uji dengan apa?</h2><p>Centang kendaraan yang diuji. Masing-masing 1, keluar dari kiri sesuai urutan centang. Pengguna sebenarnya baru dicoba saat jembatan dikirimkan.</p>' +
+               '<p>Sisa kas: <b>' + rp(Math.floor(avail())) + '</b></p><div id="fleetList" style="text-align:left;display:grid;gap:6px;margin:0 0 12px">';
+    BridgePhysics.VEHICLE_ORDER.forEach(function (k) {
+      const v = V[k];
+      html += '<div style="display:flex;align-items:center;gap:8px">' +
+        (f[k] ? '<input type="checkbox" data-k="' + k + '" id="chk_' + k + '"> <label for="chk_' + k + '"><b>' + v.name + '</b> · ' + (v.len / 10).toString().replace('.', ',') + ' m · bobot ' + v.weight.toString().replace('.', ',') + '</label> <span class="ord" data-k="' + k + '" style="margin-left:auto;color:#f2b44b"></span>'
+              : '<span style="opacity:.7"><b>' + v.name + '</b> · ' + (v.len / 10).toString().replace('.', ',') + ' m · bobot ' + v.weight.toString().replace('.', ',') + '</span> <button data-buy="' + k + '" style="margin-left:auto">Beli ' + rp(FLEET_PRICE[k]) + '</button>') + '</div>';
     });
-    btns.push({ label: 'Batal', fn: function () {} });
-    showCard(html, btns, true);
+    html += '</div>';
+    showCard(html, [
+      { label: '▶ Mulai uji', cls: 'go', fn: function () {
+        if (!order.length) { showToast('Centang minimal satu kendaraan.'); chooseTestAgain(); return; }
+        runTest(order.slice());
+      } },
+      { label: 'Batal', fn: function () {} }], true);
+    function chooseTestAgain() { chooseTest(); }
+    card.querySelectorAll('input[data-k]').forEach(function (cb) {
+      cb.onchange = function () {
+        const i = order.indexOf(cb.dataset.k);
+        if (cb.checked && i < 0) order.push(cb.dataset.k); else if (!cb.checked && i >= 0) order.splice(i, 1);
+        card.querySelectorAll('.ord').forEach(function (s) { const j = order.indexOf(s.dataset.k); s.textContent = j >= 0 ? '#' + (j + 1) : ''; });
+      };
+    });
+    card.querySelectorAll('button[data-buy]').forEach(function (bt) {
+      bt.onclick = function () {
+        const k = bt.dataset.buy, price = FLEET_PRICE[k];
+        if (avail() < price) { showToast('Kas tidak cukup.'); return; }
+        save.cash -= price; f[k] = true; persist(); updateStatus(); refreshBar(); chooseTest();
+      };
+    });
   }
-  function runTest(k, tier) {
-    const d = FLEET[k];
+  function runTest(types) {
     reported = false; history = [];
-    world.start(tier === 1 ? { type: k, count: 1, gap: 100 } : { type: k, count: d.multi.count, gap: d.multi.gap });
+    world.start(types);
     refreshBar();
   }
 
   function submitBridge() {
     if (isDone(level)) return;
-    world.reset(); world.start(level.traffic);
+    world.reset(); world.start(level.user);
     for (let i = 0; i < 6000 && world.state === 'test'; i++) world.step(1 / 60);
     reported = true; refreshBar();
     const cost = Math.min(save.cash, Math.ceil(world.spent));
@@ -786,39 +798,76 @@
 
   const CAR_COLORS = ['#3a7bd5', '#e07b39', '#4caf6a', '#9b59b6'];
 
-  function wheel(x, y, r) {
-    ctx.fillStyle = '#1b1f24'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#b8c0c8'; ctx.beginPath(); ctx.arc(x, y, r * 0.4, 0, Math.PI * 2); ctx.fill();
-  }
-
-  function drawMotor() {
-    wheel(-13, -7, 7); wheel(13, -7, 7);
-    ctx.strokeStyle = '#2b3440'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; // rangka
-    ctx.beginPath(); ctx.moveTo(-13, -7); ctx.lineTo(-3, -16); ctx.lineTo(8, -16); ctx.lineTo(13, -7); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(8, -16); ctx.lineTo(10, -26); ctx.lineTo(15, -27); ctx.stroke(); // stang
-    ctx.fillStyle = '#d6453d'; ctx.fillRect(-10, -22, 16, 7); // tangki/jok
-    ctx.strokeStyle = '#3a6ea5'; ctx.lineWidth = 5; ctx.lineCap = 'round'; // pengendara
-    ctx.beginPath(); ctx.moveTo(-6, -23); ctx.lineTo(0, -34); ctx.lineTo(8, -27); ctx.stroke();
-    ctx.fillStyle = '#f2c9a0'; ctx.beginPath(); ctx.arc(2, -40, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f2b44b'; ctx.beginPath(); ctx.arc(2, -41, 5.5, Math.PI, 0); ctx.fill(); // helm
-  }
-
-  function drawCar(color) {
-    ctx.fillStyle = color; roundRect(-24, -20, 48, 12, 4); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-14, -20); ctx.lineTo(-9, -31); ctx.lineTo(9, -31); ctx.lineTo(16, -20); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#cfe8f7';
-    ctx.beginPath(); ctx.moveTo(-10, -21); ctx.lineTo(-6, -29); ctx.lineTo(-1, -29); ctx.lineTo(-1, -21); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(2, -21); ctx.lineTo(2, -29); ctx.lineTo(8, -29); ctx.lineTo(12, -21); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffe9a8'; ctx.fillRect(21, -17, 3, 4);
-    wheel(-14, -7, 6); wheel(14, -7, 6);
-  }
-
-  function drawTruck() {
-    ctx.fillStyle = '#d6453d'; ctx.fillRect(-30, -36, 40, 28); // bak
-    ctx.fillStyle = '#b53a33'; ctx.fillRect(-30, -36, 40, 4);
-    ctx.fillStyle = '#f2b44b'; ctx.fillRect(10, -28, 20, 20); // kabin
-    ctx.fillStyle = '#cfe8f7'; ctx.fillRect(20, -26, 8, 9);
-    wheel(-18, -7, 7); wheel(0, -7, 7); wheel(20, -7, 7);
+  // Sprite kendaraan digambar dalam satuan 20 px/m lalu diskalakan 0,5 (1 m = 10 px). Titik (0,0) = tengah kendaraan di permukaan jalan.
+  function drawVehicleSprite(type, idx) {
+    const GY = 0, m = function (v) { return v * 20; };
+    const o = -m(window.BridgePhysics.VEHICLES[type].len / 10) / 2;
+    const R = function (a, b, w, h, col, r) { ctx.fillStyle = col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(a, b, w, h, r || 0); else ctx.rect(a, b, w, h); ctx.fill(); };
+    const Wh = function (cx, cy, r) { ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); ctx.fillStyle = '#bbb'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.45, 0, 7); ctx.fill(); };
+    const Pg = function (pts, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fill(); };
+    ctx.save(); ctx.scale(0.5, 0.5);
+    if (type === 'bike') {
+      const r = m(0.34); Wh(o + r, GY - r, r); Wh(o + m(1.8) - r, GY - r, r);
+      ctx.strokeStyle = '#3a6ea5'; ctx.lineWidth = 3; ctx.beginPath();
+      ctx.moveTo(o + r, GY - r); ctx.lineTo(o + m(0.8), GY - m(0.5)); ctx.lineTo(o + m(1.45), GY - m(0.52)); ctx.lineTo(o + m(1.46), GY - r);
+      ctx.moveTo(o + m(0.8), GY - m(0.5)); ctx.lineTo(o + m(0.6), GY - m(0.85)); ctx.moveTo(o + m(1.45), GY - m(0.52)); ctx.lineTo(o + m(1.5), GY - m(0.95)); ctx.stroke();
+      ctx.fillStyle = '#c33'; ctx.beginPath(); ctx.arc(o + m(0.85), GY - m(1.1), m(0.13), 0, 7); ctx.fill();
+      ctx.strokeStyle = '#e6a15c'; ctx.beginPath(); ctx.moveTo(o + m(0.85), GY - m(0.95)); ctx.lineTo(o + m(0.7), GY - m(0.55)); ctx.stroke();
+    } else if (type === 'motor') {
+      const r = m(0.32); Wh(o + r, GY - r, r); Wh(o + m(2) - r, GY - r, r);
+      R(o + m(0.5), GY - m(0.85), m(1.0), m(0.45), '#c0392b', 6); R(o + m(0.8), GY - m(1.0), m(0.5), m(0.22), '#333', 4);
+      ctx.strokeStyle = '#444'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(o + m(1.5), GY - m(0.7)); ctx.lineTo(o + m(1.72), GY - m(0.95)); ctx.lineTo(o + m(1.88), GY - m(0.95)); ctx.stroke();
+      ctx.fillStyle = '#3d6fb6'; ctx.fillRect(o + m(0.7), GY - m(1.6), m(0.35), m(0.6));
+      ctx.fillStyle = '#f0c58e'; ctx.beginPath(); ctx.arc(o + m(0.95), GY - m(1.75), m(0.17), 0, 7); ctx.fill();
+      ctx.fillStyle = '#f2b44b'; ctx.beginPath(); ctx.arc(o + m(0.95), GY - m(1.78), m(0.19), Math.PI, 0); ctx.fill();
+    } else if (type === 'car') {
+      const L = m(4), s = 4 / 4.5, X = function (v) { return o + m(v * s); };
+      const col = CAR_COLORS[(idx || 0) % CAR_COLORS.length];
+      R(o, GY - m(0.95), L, m(0.55), col, 8);
+      Pg([X(0.9), GY - m(0.95), X(1.5), GY - m(1.45), X(3.1), GY - m(1.45), X(3.7), GY - m(0.95)], col);
+      Pg([X(1.15), GY - m(1.0), X(1.55), GY - m(1.38), X(2.1), GY - m(1.38), X(2.1), GY - m(1.0)], '#cfe8f7');
+      Pg([X(2.25), GY - m(1.0), X(2.25), GY - m(1.38), X(3.05), GY - m(1.38), X(3.45), GY - m(1.0)], '#cfe8f7');
+      ctx.fillStyle = '#ffe9a8'; ctx.fillRect(o + L - 6, GY - m(0.8), 6, 8); ctx.fillStyle = '#d33'; ctx.fillRect(o, GY - m(0.8), 5, 8);
+      Wh(X(0.95), GY - m(0.32), m(0.32)); Wh(X(3.55), GY - m(0.32), m(0.32));
+    } else if (type === 'van') {
+      const L = m(5), s = 5 / 5.5, X = function (v) { return o + m(v * s); };
+      R(o, GY - m(2.35), X(3.7) - o, m(1.95), '#ecf0f1', 4); ctx.strokeStyle = '#999'; ctx.lineWidth = 1; ctx.strokeRect(o + 1, GY - m(2.35), X(3.7) - o, m(1.95));
+      Pg([X(3.7), GY - m(2.0), X(4.7), GY - m(2.0), o + L, GY - m(1.3), o + L, GY - m(0.4), X(3.7), GY - m(0.4)], '#e67e22');
+      Pg([X(3.85), GY - m(1.9), X(4.6), GY - m(1.9), X(5.1), GY - m(1.3), X(3.85), GY - m(1.3)], '#cfe8f7');
+      Wh(X(1.2), GY - m(0.38), m(0.38)); Wh(X(4.5), GY - m(0.38), m(0.38));
+      ctx.fillStyle = '#ffe9a8'; ctx.fillRect(o + L - 5, GY - m(0.8), 5, 8);
+    } else if (type === 'bus') {
+      const L = m(8), s = 8 / 12, X = function (v) { return o + m(v * s); };
+      R(o, GY - m(3.2), L, m(2.8), '#f1c40f', 10); ctx.fillStyle = '#cfe8f7';
+      for (let i = 0; i < 5; i++) ctx.fillRect(X(0.7 + i * 1.7), GY - m(2.9), m(0.95), m(1.0));
+      ctx.fillRect(X(9.6), GY - m(2.9), m(1.4), m(1.5));
+      R(o, GY - m(1.0), L, m(0.2), '#c0392b', 0); Wh(X(2), GY - m(0.5), m(0.5)); Wh(X(9.7), GY - m(0.5), m(0.5));
+      ctx.fillStyle = '#ffe9a8'; ctx.fillRect(o + L - 5, GY - m(1.2), 5, 10);
+    } else if (type === 'truck') {
+      const s = 7 / 8.5, X = function (v) { return o + m(v * s); };
+      Pg([o, GY - m(1.0), X(5.9), GY - m(1.0), X(5.9), GY - m(2.9), X(0.3), GY - m(2.6), o, GY - m(2.4)], '#e67e22');
+      ctx.fillStyle = '#b9651a'; ctx.fillRect(o, GY - m(1.0), X(5.9) - o, m(0.2));
+      ctx.strokeStyle = '#444'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(X(2.5), GY - m(0.9)); ctx.lineTo(X(4.6), GY - m(1.9)); ctx.stroke();
+      R(X(6.1), GY - m(2.5), o + m(7) - X(6.1), m(2.1), '#27ae60', 6); ctx.fillStyle = '#cfe8f7'; ctx.fillRect(X(7.3), GY - m(2.3), m(0.9), m(0.9));
+      Wh(X(1.5), GY - m(0.55), m(0.55)); Wh(X(3.0), GY - m(0.55), m(0.55)); Wh(X(7.4), GY - m(0.55), m(0.55));
+    } else if (type === 'tanker') {
+      const s = 10 / 11, X = function (v) { return o + m(v * s); };
+      R(X(0.1), GY - m(3.0), X(7.9) - X(0.1), m(2.2), '#ecf0f1', m(1.0)); ctx.strokeStyle = '#999'; ctx.lineWidth = 1.5; ctx.strokeRect(X(0.1), GY - m(3.0), X(7.9) - X(0.1), m(2.2));
+      ctx.fillStyle = '#c0392b'; ctx.fillRect(X(0.1), GY - m(2.0), X(7.9) - X(0.1), m(0.3));
+      ctx.fillStyle = '#555'; ctx.fillRect(X(3.5), GY - m(3.25), m(0.7), m(0.3)); ctx.fillRect(o, GY - m(0.9), X(8.0) - o, m(0.2));
+      R(X(8.2), GY - m(2.6), o + m(10) - X(8.2), m(2.2), '#2980b9', 6); ctx.fillStyle = '#cfe8f7'; ctx.fillRect(X(9.6), GY - m(2.4), m(1.0), m(1.0));
+      Wh(X(1.5), GY - m(0.5), m(0.5)); Wh(X(2.9), GY - m(0.5), m(0.5)); Wh(X(8.7), GY - m(0.5), m(0.5)); Wh(X(10.0), GY - m(0.5), m(0.5));
+    } else { // ekskavator, lengan lebih pendek
+      const s = 8 / 9.5, X = function (v) { return o + m(v * s); };
+      ctx.fillStyle = '#333'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(X(0.5), GY - m(1.0), m(4.0), m(1.0), m(0.5)); else ctx.rect(X(0.5), GY - m(1.0), m(4.0), m(1.0)); ctx.fill();
+      ctx.fillStyle = '#777'; for (let i = 0; i < 8; i++) ctx.fillRect(X(0.9) + m(i * 0.45), GY - m(0.6), m(0.15), m(0.2));
+      R(X(1.0), GY - m(1.5), m(3.0), m(0.5), '#d4a017', 4); R(X(1.0), GY - m(2.9), m(1.9), m(1.5), '#f1c40f', 6);
+      ctx.fillStyle = '#cfe8f7'; ctx.fillRect(X(1.2), GY - m(2.7), m(1.1), m(0.9)); R(X(3.0), GY - m(2.2), m(1.0), m(0.8), '#555', 3);
+      ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = m(0.3); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X(3.7), GY - m(2.0)); ctx.lineTo(X(5.2), GY - m(3.3)); ctx.lineTo(X(6.4), GY - m(1.9)); ctx.stroke();
+      ctx.lineWidth = m(0.12); ctx.strokeStyle = '#999'; ctx.beginPath(); ctx.moveTo(X(4.2), GY - m(1.7)); ctx.lineTo(X(4.8), GY - m(2.8)); ctx.stroke();
+      Pg([X(6.3), GY - m(2.1), X(7.2), GY - m(1.3), X(6.8), GY - m(0.9), X(5.9), GY - m(1.2)], '#555');
+    }
+    ctx.restore();
   }
 
   function drawVehicle(v) {
@@ -829,10 +878,9 @@
     }
     ctx.save();
     ctx.translate(v.x, v.y);
-    ctx.rotate(ang + (v.falling ? v.vy / 300 : 0));
-    if (v.type === 'motor') drawMotor();
-    else if (v.type === 'car') drawCar(CAR_COLORS[(v.idx || 0) % CAR_COLORS.length]);
-    else drawTruck();
+    ctx.rotate(ang + (v.falling ? v.vy / 300 * v.dir : 0));
+    if (v.dir < 0) ctx.scale(-1, 1);
+    drawVehicleSprite(v.type, v.idx);
     ctx.restore();
   }
 
