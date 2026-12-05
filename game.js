@@ -469,7 +469,7 @@
     if (to >= 0 && world.nodes[to].y > (world.surfaceAt(world.nodes[to].x) === null ? 1e9 : world.surfaceAt(world.nodes[to].x)) && !world.nodes[to].ground) { showToast('Posisi itu tidak bisa dipakai.'); return; }
     const len = Math.hypot(bx - A.x, by - A.y);
     if (len < GRID * 0.9) return;
-    if (len > level.maxLen) { showToast('Batang terlalu panjang (maks ' + level.maxLen + ').'); return; }
+    if (tool !== 'wire' && len > level.maxLen) { showToast('Batang terlalu panjang (maks ' + level.maxLen + ').'); return; }
     if (to >= 0 && from >= 0 && world.findBeam(from, to) >= 0) { showToast('Batang itu sudah ada.'); return; }
     if (world.segHitsBoat(A.x, A.y, bx, by)) { showToast('Terhalang perahu.'); return; }
     const price = world.priceOf(A.x, A.y, bx, by, tool);
@@ -708,7 +708,7 @@
       const len = Math.hypot(tx - A.x, ty - A.y);
       const badAxis = (tool === 'concrete' && tx !== A.x && ty !== A.y) || (drag.from < 0 && (ni >= 0 || tx !== A.x || ty <= A.y));
       const price = world.priceOf(A.x, A.y, tx, ty, tool);
-      const bad = badAxis || len > lv.maxLen || !canAfford(price) || (ni < 0 && !isPlanting(A, tx, ty) && blocked(tx, ty)) || world.segHitsBoat(A.x, A.y, tx, ty);
+      const bad = badAxis || (tool !== 'wire' && len > lv.maxLen) || !canAfford(price) || (ni < 0 && !isPlanting(A, tx, ty) && blocked(tx, ty)) || world.segHitsBoat(A.x, A.y, tx, ty);
       ctx.strokeStyle = bad ? '#e2574c' : 'rgba(30,40,50,.75)';
       ctx.lineWidth = 3; ctx.setLineDash([8, 6]); line(A, { x: tx, y: ty }); ctx.setLineDash([]);
       ctx.fillStyle = '#10202c'; ctx.font = '13px system-ui'; ctx.textAlign = 'left';
