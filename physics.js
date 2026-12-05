@@ -5,9 +5,12 @@
 
   // strength = gaya aksial maksimum sebelum patah, k = kekakuan, cost = harga per 20px.
   const MATERIALS = {
-    road:  { name: 'Jalan', cost: 2.0, strength: 12000, k: 9000,  color: '#c9a66b', road: true },
-    wood:  { name: 'Kayu',  cost: 1.0, strength: 9000,  k: 7000,  color: '#a0703c', road: false },
-    steel: { name: 'Baja',  cost: 4.0, strength: 36000, k: 20000, color: '#7d8da1', road: false },
+    // lc = panjang kritis (px): batang yang DITEKAN dan lebih panjang dari ini menekuk, kekuatannya turun (lc/panjang)^2.
+    road:  { name: 'Jalan', cost: 2.0, strength: 12000, k: 9000,  lc: 120, color: '#c9a66b', road: true },
+    wood:  { name: 'Kayu',  cost: 1.0, strength: 9000,  k: 7000,  lc: 90,  color: '#a0703c', road: false },
+    steel: { name: 'Baja',  cost: 4.0, strength: 36000, k: 20000, lc: 160, color: '#7d8da1', road: false },
+    // Kawat hanya menahan tarik: saat ditekan ia mengendur (tidak menahan apa pun) dan tidak menekuk.
+    wire:  { name: 'Kawat', cost: 2.0, strength: 24000, k: 15000, color: '#3b3f46', road: false, tensionOnly: true },
   };
 
   // Jenis kendaraan: weight = beban relatif, speed = px/detik.
@@ -175,7 +178,7 @@
     this.vehicles = []; this.time = 0; this.state = 'calc';
     for (let i = 0; i < 180; i++) this.step(1 / 60);
     this.beams.forEach(function (m) {
-      m.calc = { ratio: m.stress, force: m.force || 0 };
+      m.calc = { ratio: m.stress, force: m.force || 0, cap: m.cap || MATERIALS[m.mat].strength, comp: !!m.comp };
       m.stress = 0;
     });
     this.nodes.forEach(function (n, i) { n.x = n.px = saved[i].x; n.y = n.py = saved[i].y; });
@@ -314,7 +317,8 @@
           const nx = dx / d, ny = dy / d;
           const wA = A.fixed ? 0 : 1, wB = B.fixed ? 0 : 1;
           const at = m.alpha / (h * h);
-          const dl = (-(d - m.rest) - at * m.lambda) / (wA + wB + at);
+          let dl = (-(d - m.rest) - at * m.lambda) / (wA + wB + at);
+          if (MATERIALS[m.mat].tensionOnly && m.lambda + dl > 0) dl = -m.lambda; // kawat tidak menahan tekan
           m.lambda += dl;
           A.x -= wA * dl * nx; A.y -= wA * dl * ny;
           B.x += wB * dl * nx; B.y += wB * dl * ny;
@@ -326,10 +330,15 @@
     const hh = h * h;
     for (const m of this.beams) {
       if (m.broken) { m.stress = 1; continue; }
+      const mat = MATERIALS[m.mat];
       const force = Math.abs(m.lambda) / hh;
-      const s = force / MATERIALS[m.mat].strength;
+      const comp = m.lambda > 0;
+      let cap = mat.strength;
+      if (comp && mat.lc && m.rest > mat.lc) cap *= (mat.lc / m.rest) * (mat.lc / m.rest); // tekuk
+      const s = force / cap;
       m.stress = m.stress * 0.5 + s * 0.5; // haluskan getaran
-      m.force = m.stress * MATERIALS[m.mat].strength;
+      m.cap = cap; m.comp = comp;
+      m.force = m.stress * cap;
       if (m.stress > this.maxStress) this.maxStress = m.stress;
       if (m.stress >= 1 && this.state === 'test') { m.broken = true; if (!this.firstBreak) this.firstBreak = m; }
     }

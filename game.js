@@ -580,7 +580,7 @@
         line(A, B); ctx.setLineDash([]); return;
       }
       ctx.lineCap = 'round';
-      ctx.lineWidth = m.mat === 'road' ? 8 : m.mat === 'wood' ? 5 : 4;
+      ctx.lineWidth = m.mat === 'road' ? 8 : m.mat === 'wood' ? 5 : m.mat === 'wire' ? 2.5 : 4;
       const showCalc = world.state === 'build' && world.calcValid && m.calc;
       ctx.strokeStyle = showCalc ? stressColor(m.calc.ratio) : world.state === 'build' ? mat.color : stressColor(m.stress);
       line(A, B);
@@ -655,7 +655,7 @@
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); line(A, B); ctx.setLineDash([]);
         const pct = Math.round(c.ratio * 100);
         const lines = [MATERIALS[m.mat].name,
-                       'Gaya ' + Math.round(c.force) + ' / ' + MATERIALS[m.mat].strength,
+                       'Gaya ' + Math.round(c.force) + ' / ' + Math.round(c.cap) + (c.comp ? ' (tekan)' : ' (tarik)'),
                        'Beban ' + pct + '%' + (pct >= 100 ? ' (patah!)' : '')];
         ctx.font = '13px system-ui';
         const bw = Math.max.apply(null, lines.map(function (t) { return ctx.measureText(t).width; })) + 20, bh = 62;
@@ -761,7 +761,7 @@
     } else {
       const fb = world.firstBreak;
       const hint = fb
-        ? 'Batang ' + MATERIALS[fb.mat].name + ' bertanda silang merah patah lebih dulu: gayanya melebihi kekuatannya. Ganti dengan Baja atau tambahkan batang agar bebannya terbagi.'
+        ? 'Batang ' + MATERIALS[fb.mat].name + ' bertanda silang merah patah lebih dulu: gayanya melebihi kekuatannya. Ganti dengan bahan lebih kuat, pendekkan batang yang ditekan (batang panjang menekuk), atau tambahkan batang agar bebannya terbagi.'
         : 'Tambahkan rangka segitiga atau gunakan bahan lebih kuat.';
       showCard('<h2>Jembatan gagal diuji</h2><p>' + (world.reason || 'Jembatan runtuh.') + '</p><p>' + hint + '</p>',
                [{ label: 'Perbaiki', cls: 'go', fn: function () { world.reset(); refreshBar(); } }], true);
