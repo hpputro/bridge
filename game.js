@@ -427,7 +427,7 @@
     if (to < 0) {
       tx = snap(p.x); ty = snap(p.y);
       if (tool === 'concrete') { const f = axisFix(A, tx, ty); tx = f.x; ty = f.y; }
-      if (from < 0 && ty >= gy) { showToast('Tiang tanam harus tegak ke atas.'); return; }
+      if (from < 0 && ty >= gy) { showToast('Seret ke ATAS dari titik tanam; bagian dalam tanah dibuat otomatis.'); return; }
       if (blocked(tx, ty)) { showToast('Posisi itu tidak bisa dipakai.'); return; }
       const dup = nodeAt({ x: tx, y: ty }, 6);
       if (dup >= 0) to = dup;
