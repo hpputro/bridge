@@ -12,6 +12,7 @@ Buka `index.html` di browser. Tidak perlu install apa pun.
    - **Kayu**: murah, lemah.
    - **Baja**: mahal, kuat.
    - **Beton**: murah, sangat kuat ditekan tapi lemah ditarik, dan berat (menambah beban jembatan). Cocok untuk batang tekan dan penyangga tanah.
+   - **Beton hanya tegak atau datar** (0°/90°), engselnya hanya di kedua ujung. **Tiang tanam**: dengan Beton aktif, titik kuning di permukaan tanah (maks 240 px dari tebing, 4 per sisi) bisa dipakai menanam tiang tegak ke atas. Pangkalnya kaku (kantilever): makin tinggi makin lentur dan lemah menahan gaya samping. Kawat bisa ditambatkan ke tiang tanam untuk jembatan gantung/kabel.
    - **Kawat**: hanya menahan tarik (mengendur saat ditekan), kuat dan murah. Cocok untuk penggantung.
    - Batang yang **ditekan** dan panjang akan menekuk: makin panjang makin lemah (kayu paling mudah, baja paling tahan). Pendekkan batang tekan atau perkuat.
    - **Pondasi** (mulai proyek Merapi - Boyolali): tiang pancang di dasar sungai, klik satu titik untuk menentukan posisi dan tinggi puncaknya (biaya tetap).

@@ -25,6 +25,9 @@
   // Tiang/menara buatan pemain: berdiri dari dasar sungai, puncaknya 3 titik tumpu.
   const TOWER = { price: 100, bottom: 600, half: 40 };
 
+  // Kantilever beton tertanam: kekakuan samping k (pada tinggi 100px, turun ~1/L^3) dan gaya samping maksimum f (turun ~1/L).
+  const PLANT = { k: 8000, f: 16000, maxDist: 240, maxPerSide: 4 };
+
   const T = { G: 900, SUB: 6, ITER: 8, DAMP: 0.992, LOAD: 5200, SCALE: 1 };
 
   function World(level) {
@@ -51,8 +54,10 @@
 
   const P = World.prototype;
 
-  P.addNode = function (x, y, fixed) {
+  // ground = simpul tanah (titik tanam beton), tetap dan boleh dihapus bila tidak dipakai.
+  P.addNode = function (x, y, fixed, ground) {
     const n = { x: x, y: y, px: x, py: y, fixed: !!fixed, ax: 0 };
+    if (ground) n.ground = true;
     this.nodes.push(n);
     return this.nodes.length - 1;
   };
@@ -82,8 +87,11 @@
     if (a === b || this.findBeam(a, b) >= 0) return -1;
     const len = this.beamLen(a, b);
     this.calcValid = false;
+    const A = this.nodes[a], B = this.nodes[b];
+    // beton tertanam: satu ujung di tanah, tegak lurus ke atas -> pangkalnya kaku (tidak berengsel), menahan gaya samping seperti kantilever
+    const planted = mat === 'concrete' && ((A.ground && !B.fixed && B.x === A.x && B.y < A.y) || (B.ground && !A.fixed && A.x === B.x && A.y < B.y));
     this.beams.push({ a: a, b: b, mat: mat, rest: len, broken: false, stress: 0, lambda: 0,
-                      alpha: 1 / MATERIALS[mat].k });
+                      alpha: 1 / MATERIALS[mat].k, planted: planted, lat: 0 });
     return this.beams.length - 1;
   };
 
@@ -141,7 +149,7 @@
 
   // Hapus simpul bebas (bukan tumpuan) beserta batang yang menempel.
   P.removeNode = function (i) {
-    if (this.nodes[i].fixed) return;
+    if (this.nodes[i].fixed && !this.nodes[i].ground) return;
     this.calcValid = false;
     this.beams = this.beams.filter(function (m) { return m.a !== i && m.b !== i; });
     this._dropNode(i);
@@ -153,7 +161,7 @@
     this.beams.splice(i, 1);
     // buang simpul bebas yang tidak punya batang lagi
     [m.a, m.b].sort(function (x, y) { return y - x; }).forEach(function (n) {
-      if (n < this.nodes.length && !this.nodes[n].fixed &&
+      if (n < this.nodes.length && (!this.nodes[n].fixed || this.nodes[n].ground) &&
           !this.beams.some(function (b) { return b.a === n || b.b === n; })) {
         this.removeNode(n);
       }
@@ -316,10 +324,16 @@
         n.x += vx + wind * h * h;
         n.y += vy + (gEff + load[i] * LOAD) * h * h;
       }
-      for (const m of this.beams) m.lambda = 0;
+      for (const m of this.beams) { m.lambda = 0; m.lat = 0; }
       for (let it = 0; it < ITER; it++) {
         for (const m of this.beams) {
           if (m.broken) continue;
+          if (m.planted) {
+            const gA = this.nodes[m.a].ground, base = gA ? this.nodes[m.a] : this.nodes[m.b], tip = gA ? this.nodes[m.b] : this.nodes[m.a];
+            const aL = (1 / (PLANT.k * Math.pow(100 / m.rest, 3))) / (h * h);
+            const dlL = (-(tip.x - base.x) - aL * m.lat) / (1 + aL);
+            m.lat += dlL; tip.x += dlL;
+          }
           const A = this.nodes[m.a], B = this.nodes[m.b];
           if (A.fixed && B.fixed) continue;
           const dx = B.x - A.x, dy = B.y - A.y;
@@ -345,7 +359,8 @@
       const comp = m.lambda > 0;
       let cap = comp && mat.comp ? mat.comp : mat.strength;
       if (comp && mat.lc && m.rest > mat.lc) cap *= (mat.lc / m.rest) * (mat.lc / m.rest); // tekuk
-      const s = force / cap;
+      let s = force / cap;
+      if (m.planted) s = Math.max(s, (Math.abs(m.lat) / hh) / (PLANT.f * 100 / m.rest));
       m.stress = m.stress * 0.5 + s * 0.5; // haluskan getaran
       m.cap = cap; m.comp = comp;
       m.force = m.stress * cap;
@@ -354,7 +369,7 @@
     }
   };
 
-  const api = { World: World, MATERIALS: MATERIALS, VEHICLES: VEHICLES, TOWER: TOWER, tune: T };
+  const api = { World: World, MATERIALS: MATERIALS, VEHICLES: VEHICLES, TOWER: TOWER, PLANT: PLANT, tune: T };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BridgePhysics = api;
 })(typeof window !== 'undefined' ? window : globalThis);

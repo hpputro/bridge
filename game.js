@@ -319,10 +319,35 @@
   }
 
   // Posisi simpul baru tidak boleh di dalam tebing, pilar, tiang, atau perahu.
+  // Darat di sisi kiri/kanan tebing (tempat beton ditanam): kembalikan {y: permukaan, side} atau null.
+  function landSide(x) {
+    const D = BridgePhysics.PLANT.maxDist;
+    if (x < level.leftX && x >= Math.max(20, level.leftX - D)) return { y: world.leftY, side: 'L' };
+    if (x > level.rightX && x <= Math.min(W - 20, level.rightX + D)) return { y: world.rightY, side: 'R' };
+    return null;
+  }
+  function groundCount(side) {
+    return world.nodes.filter(function (n) { return n.ground && (side === 'L' ? n.x < level.leftX : n.x > level.rightX); }).length;
+  }
+  // titik tanam di tanah (x sudah di-snap, y = permukaan)? kembalikan {x,y} atau null
+  function groundPoint(p) {
+    const s = landSide(snap(p.x));
+    if (!s || Math.abs(p.y - s.y) > 14) return null;
+    return { x: snap(p.x), y: s.y, side: s.side };
+  }
+  // beton hanya tegak/datar: arahkan ke sumbu dominan
+  function axisFix(A, x, y) {
+    return Math.abs(x - A.x) >= Math.abs(y - A.y) ? { x: x, y: A.y } : { x: A.x, y: y };
+  }
+
   function blocked(x, y) {
     if (y < 60 || y > level.waterY - 30) return true;
     // di luar jurang tidak boleh; tepat di garis tebing hanya boleh di atas permukaan tanah (batang tegak lurus ke atas)
-    if (x < level.leftX || x > level.rightX) return true;
+    if (x < level.leftX || x > level.rightX) {
+      // di darat: hanya boleh di atas permukaan tanah, dalam jangkauan tanam beton
+      const s = landSide(x);
+      return !s || y >= s.y;
+    }
     if (x === level.leftX && y >= world.leftY) return true;
     if (x === level.rightX && y >= world.rightY) return true;
     for (const px of (level.pillars || [])) {
@@ -385,32 +410,43 @@
     }
     const ni = nodeAt(p, 14);
     if (ni >= 0) drag = { from: ni, x: p.x, y: p.y };
+    else if (tool === 'concrete' && groundPoint(p)) {
+      const g = groundPoint(p);
+      if (groundCount(g.side) >= BridgePhysics.PLANT.maxPerSide) { showToast('Maksimal ' + BridgePhysics.PLANT.maxPerSide + ' tiang tanam per sisi.'); return; }
+      drag = { from: -1, gx: g.x, gy: g.y, x: p.x, y: p.y };
+    }
     else showToast('Mulai tarik dari titik tumpu atau simpul yang sudah ada.');
   });
 
   cv.addEventListener('pointerup', function (e) {
     if (!drag || !world || world.state !== 'build') { drag = null; return; }
-    const p = pointer(e), from = drag.from;
+    const p = pointer(e), from = drag.from, gx = drag.gx, gy = drag.gy;
     drag = null;
+    const A = from >= 0 ? world.nodes[from] : { x: gx, y: gy };
     let to = nodeAt(p, 14), tx, ty;
     if (to < 0) {
       tx = snap(p.x); ty = snap(p.y);
+      if (tool === 'concrete') { const f = axisFix(A, tx, ty); tx = f.x; ty = f.y; }
+      if (from < 0 && ty >= gy) { showToast('Tiang tanam harus tegak ke atas.'); return; }
       if (blocked(tx, ty)) { showToast('Posisi itu tidak bisa dipakai.'); return; }
       const dup = nodeAt({ x: tx, y: ty }, 6);
       if (dup >= 0) to = dup;
     }
-    const A = world.nodes[from];
     const bx = to >= 0 ? world.nodes[to].x : tx, by = to >= 0 ? world.nodes[to].y : ty;
+    if (tool === 'concrete' && bx !== A.x && by !== A.y) { showToast('Beton hanya bisa tegak atau datar.'); return; }
+    if (from < 0 && (to >= 0 || bx !== gx)) { showToast('Tiang tanam harus tegak ke atas.'); return; }
     const len = Math.hypot(bx - A.x, by - A.y);
     if (len < GRID * 0.9) return;
     if (len > level.maxLen) { showToast('Batang terlalu panjang (maks ' + level.maxLen + ').'); return; }
-    if (to >= 0 && world.findBeam(from, to) >= 0) { showToast('Batang itu sudah ada.'); return; }
+    if (to >= 0 && from >= 0 && world.findBeam(from, to) >= 0) { showToast('Batang itu sudah ada.'); return; }
     if (world.segHitsBoat(A.x, A.y, bx, by)) { showToast('Terhalang perahu.'); return; }
     const price = Math.round(len / 20 * MATERIALS[tool].cost * 10) / 10;
     if (!canAfford(price)) { showToast('Kas tidak cukup.'); return; }
     pushHistory();
+    let src = from;
+    if (src < 0) src = world.addNode(gx, gy, true, true);
     if (to < 0) to = world.addNode(tx, ty, false);
-    world.addBeam(from, to, tool);
+    world.addBeam(src, to, tool);
     addSpent(price);
     refreshBar();
   });
@@ -575,6 +611,14 @@
       ctx.beginPath(); ctx.moveTo(cx + 3, b.y + 8); ctx.lineTo(cx + 50, wl - 62); ctx.lineTo(cx + 3, wl - 62); ctx.closePath(); ctx.fill();
     }
 
+    // titik tanam beton di permukaan tanah
+    if (world.state === 'build' && tool === 'concrete') {
+      const D = BridgePhysics.PLANT.maxDist;
+      ctx.fillStyle = '#f2b44b';
+      for (let x = lv.leftX - GRID; x >= Math.max(20, lv.leftX - D); x -= GRID) ctx.fillRect(x - 3, world.leftY - 3, 6, 6);
+      for (let x = lv.rightX + GRID; x <= Math.min(W - 20, lv.rightX + D); x += GRID) ctx.fillRect(x - 3, world.rightY - 3, 6, 6);
+    }
+
     // batang
     world.beams.forEach(function (m) {
       const A = world.nodes[m.a], B = world.nodes[m.b], mat = MATERIALS[m.mat];
@@ -616,13 +660,17 @@
 
     // pratinjau tarikan
     if (drag && world.state === 'build') {
-      const A = world.nodes[drag.from];
+      const A = drag.from >= 0 ? world.nodes[drag.from] : { x: drag.gx, y: drag.gy };
       let tx = drag.x, ty = drag.y;
       const ni = nodeAt(drag, 14);
-      if (ni >= 0) { tx = world.nodes[ni].x; ty = world.nodes[ni].y; } else { tx = snap(tx); ty = snap(ty); }
+      if (ni >= 0) { tx = world.nodes[ni].x; ty = world.nodes[ni].y; } else {
+        tx = snap(tx); ty = snap(ty);
+        if (tool === 'concrete') { const f = axisFix(A, tx, ty); tx = f.x; ty = f.y; }
+      }
       const len = Math.hypot(tx - A.x, ty - A.y);
+      const badAxis = (tool === 'concrete' && tx !== A.x && ty !== A.y) || (drag.from < 0 && (ni >= 0 || tx !== A.x || ty >= A.y));
       const price = Math.round(len / 20 * MATERIALS[tool].cost * 10) / 10;
-      const bad = len > lv.maxLen || !canAfford(price) || (ni < 0 && blocked(tx, ty)) || world.segHitsBoat(A.x, A.y, tx, ty);
+      const bad = badAxis || len > lv.maxLen || !canAfford(price) || (ni < 0 && blocked(tx, ty)) || world.segHitsBoat(A.x, A.y, tx, ty);
       ctx.strokeStyle = bad ? '#e2574c' : 'rgba(30,40,50,.75)';
       ctx.lineWidth = 3; ctx.setLineDash([8, 6]); line(A, { x: tx, y: ty }); ctx.setLineDash([]);
       ctx.fillStyle = '#10202c'; ctx.font = '13px system-ui'; ctx.textAlign = 'left';
