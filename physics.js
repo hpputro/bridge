@@ -26,7 +26,9 @@
   const TOWER = { price: 100, bottom: 600, half: 40 };
 
   // Kantilever beton tertanam: kekakuan samping k (pada tinggi 100px, turun ~1/L^3) dan gaya samping maksimum f (turun ~1/L).
-  const PLANT = { k: 8000, f: 16000, maxDist: 240, maxPerSide: 4, depth: 0.5, mult: 3 };
+  const PLANT = { k: 8000, f: 16000, maxDist: 240, maxPerSide: 4, mult: 3,
+    // kedalaman tanam = rasio x tinggi tiang; rasio naik dengan tinggi (momen guling ~ tinggi^2), tanah keras: 100px -> 0,5; 200px -> 0,7
+    depthOf: function (len) { return len * (0.3 + 0.002 * len); } };
 
   const T = { G: 900, SUB: 6, ITER: 8, DAMP: 0.992, LOAD: 5200, SCALE: 1 };
 
@@ -103,7 +105,7 @@
   };
 
   // Beton yang ditanam ke dalam tanah (kedalaman = setengah tinggi tiang) 3x lebih mahal daripada beton di udara.
-  P.plantFee = function (len) { return Math.round(len * PLANT.depth / 20 * MATERIALS.concrete.cost * PLANT.mult * 10) / 10; };
+  P.plantFee = function (len) { return Math.round(PLANT.depthOf(len) / 20 * MATERIALS.concrete.cost * PLANT.mult * 10) / 10; };
   // Pondasi di air: harga naik tidak linear terhadap tinggi (dasar sungai sampai puncak).
   P.towerCost = function (topY) {
     const h = Math.max(40, this.level.waterY - topY);

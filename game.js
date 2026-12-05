@@ -631,7 +631,7 @@
       const showCalc = world.state === 'build' && world.calcValid && m.calc;
       ctx.strokeStyle = showCalc ? stressColor(m.calc.ratio) : world.state === 'build' ? mat.color : stressColor(m.stress);
       if (m.planted) { // bagian yang tertanam di dalam tanah (setengah tinggi)
-        const base = A.ground ? A : B, d = m.rest * BridgePhysics.PLANT.depth;
+        const base = A.ground ? A : B, d = BridgePhysics.PLANT.depthOf(m.rest);
         ctx.save(); ctx.strokeStyle = 'rgba(70,74,80,.85)'; ctx.lineWidth = 11;
         line(base, { x: base.x, y: base.y + d }); ctx.restore();
       }
