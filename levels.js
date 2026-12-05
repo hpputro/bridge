@@ -47,7 +47,7 @@
   ];
 
   // Modal awal perusahaan (juta rupiah).
-  const START_CASH = 150;
+  const START_CASH = 100;
 
   // user: jenis kendaraan Pengguna (bike/motor/car/van/bus/truck/tanker/excavator); saat Kirim muncul terus-menerus dari kiri dan kanan.
   // leftY/rightY = tinggi tebing kiri/kanan. towers = pemain boleh memancang pondasi (tiang) di sungai, tinggi bebas.
@@ -109,9 +109,9 @@
     },
     {
       id: 10, from: 'sleman', to: 'merapi', title: 'Jurang Tanjakan',
-      story: 'Jurang kecil di lereng Merapi dengan tanjakan lebih curam. Pengguna: truk.',
+      story: 'Jurang kecil di lereng Merapi dengan tanjakan lebih curam. Pengguna: van.',
       leftX: 340, rightX: 660, leftY: 330, rightY: 240, waterY: 560, maxLen: 140,
-      user: 'truck',
+      user: 'van',
     },
     {
       id: 11, from: 'kalasan', to: 'solo', title: 'Sungai Sedang I',
@@ -122,9 +122,9 @@
     },
     {
       id: 12, from: 'merapi', to: 'temanggung', title: 'Jurang Lebar',
-      story: 'Jurang lebar dengan lembah di tengah yang bisa jadi tumpuan. Pengguna: truk.',
+      story: 'Jurang lebar dengan lembah di tengah yang bisa jadi tumpuan. Pengguna: bis.',
       leftX: 200, rightX: 800, leftY: 280, rightY: 280, waterY: 580, maxLen: 150,
-      user: 'truck',
+      user: 'bus',
       pillars: [500],
     },
     {
@@ -136,9 +136,9 @@
     },
     {
       id: 14, from: 'temanggung', to: 'ungaran', title: 'Turunan Tajam',
-      story: 'Jurang kecil dengan turunan yang sangat tajam. Pengguna: bis.',
+      story: 'Jurang kecil dengan turunan yang sangat tajam. Pengguna: truk.',
       leftX: 340, rightX: 660, leftY: 220, rightY: 370, waterY: 560, maxLen: 140,
-      user: 'bus',
+      user: 'truck',
     },
     {
       id: 15, from: 'ungaran', to: 'semarang', title: 'Sungai Padat',
@@ -156,10 +156,10 @@
     },
     {
       id: 17, from: 'solo', to: 'madiun', title: 'Sungai Sedang II',
-      story: 'Sungai sedang menuju Madiun. Gundukan tanah di tengah tanpa jangkar: tanam Beton di atasnya. Pengguna: van.',
+      story: 'Sungai sedang menuju Madiun. Gundukan tanah di tengah tanpa jangkar: tanam Beton di atasnya. Pengguna: truk.',
       leftX: 280, rightX: 720, leftY: 300, rightY: 300, waterY: 560, maxLen: 140,
       softPillars: [500],
-      user: 'van',
+      user: 'truck',
     },
     {
       id: 18, from: 'madiun', to: 'surabaya', title: 'Sungai Lebar',

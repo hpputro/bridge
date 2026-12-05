@@ -26,6 +26,8 @@
     tanker:    { name: 'Tangki',     weight: 3.0, speed: 55, len: 100 },
     excavator: { name: 'Ekskavator', weight: 4.0, speed: 35, len: 80 },
   };
+  // Jarak muncul kendaraan berikutnya = 2x panjang kendaraan terpanjang (tangki), sama untuk semua jenis.
+  const SPAWN_GAP = 2 * Math.max.apply(null, Object.keys(VEHICLES).map(function (k) { return VEHICLES[k].len; }));
   const VEHICLE_ORDER = ['bike', 'motor', 'car', 'van', 'bus', 'truck', 'tanker', 'excavator'];
 
   // Tiang/menara buatan pemain: berdiri dari dasar sungai, puncaknya 3 titik tumpu.
@@ -265,7 +267,7 @@
     const lv = this.level;
     for (const s of this.streams) {
       if (s.once && !s.queue.length) continue;
-      if (s.last && Math.abs(s.last.x - s.last.x0) < 2 * VEHICLES[s.last.type].len) continue;
+      if (s.last && Math.abs(s.last.x - s.last.x0) < SPAWN_GAP) continue;
       const type = s.once ? s.queue.shift() : s.type, vt = VEHICLES[type];
       const x0 = s.dir > 0 ? lv.leftX - 40 : lv.rightX + 40; // jarak awal = jarak garis finis dari tebing seberang (40 px)
       const veh = { type: type, idx: this.vehicles.length, dir: s.dir, x: x0, x0: x0, y: s.dir > 0 ? this.leftY : this.rightY,
@@ -442,7 +444,7 @@
     }
   };
 
-  const api = { World: World, MATERIALS: MATERIALS, VEHICLES: VEHICLES, VEHICLE_ORDER: VEHICLE_ORDER, TOWER: TOWER, PLANT: PLANT, tune: T };
+  const api = { World: World, MATERIALS: MATERIALS, VEHICLES: VEHICLES, VEHICLE_ORDER: VEHICLE_ORDER, SPAWN_GAP: SPAWN_GAP, TOWER: TOWER, PLANT: PLANT, tune: T };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BridgePhysics = api;
 })(typeof window !== 'undefined' ? window : globalThis);
